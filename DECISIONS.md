@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D261 · Datenmodell 28 · DB-Struktur 13 · Cache finanzapp-v155
+**Stand:** D262 · Datenmodell 29 · DB-Struktur 13 · Cache finanzapp-v156
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -44,6 +44,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Scrollbare Leisten behalten ihre Position (D171); „+“-Knöpfe überall im blauen Stil (D161)
 - Auswertungen → Liste → „Auswählen“: Kategorie, Konto oder Papierkorb für mehrere Buchungen auf einmal (D260)
 - Lupe versteht Betragsvergleiche „> 100“, „< 20“, „50-100“ (D261)
+- Wiederkehrende Ausgaben: Schalter „Zählt gegen Budget“ (D262)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3158,3 +3159,16 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   aktuellem Betrag, geplante); Projekte und Verträge nicht.
 - Eine einzelne Zahl wie „49,99“ sucht weiter wie bisher als Text (findet also auch 149,99 €) – „Nur genaue Treffer“
   hat der Nutzer nicht gewählt.
+
+## D262 – Schalter „Zählt gegen Budget“ bei wiederkehrenden Ausgaben
+*Wunsch des Nutzers, 30.11.2026: Budgets sollen frei verfügbar sein*
+- Wiederkehrende Ausgabe → Schalter **„Zählt gegen Budget“** (Standard: an, bisherige bleiben an). Aus = Feld `ohneBudget`:
+  Die Ausgabe verbraucht weder Monats-, Jahres- noch einmalige Budgets; das volle Budget kommt in der Prognose dazu.
+  Die ausgewiesene Belastung steigt dadurch, solange das Budget nicht gesenkt wird. Budgets ändert die App nicht selbst.
+- `ohneBudget` steht auch an der Buchung (nur Ausgaben): beim Buchen eines Termins übernommen, beim Umlegen des Schalters
+  auf alle schon gebuchten Termine übertragen (`ohneBudgetUebertragen()`, Meldung nennt die Anzahl; Archivjahre bleiben).
+  So gilt es auch, wenn die wiederkehrende Ausgabe später pausiert oder gelöscht wird.
+- Gekoppelte Umbuchung (D227) und Ausgleich (D216) folgen der Ausgabe: ohne Budget-Zuordnung.
+- Budgethinweise, Budgetvorschlag, Budgetlisten und der Prozentvergleich mit dem Budget in der Analyse lassen diese Ausgaben weg;
+  in allen Ausgabensummen zählen sie unverändert. Geplante und normale Buchungen verbrauchen Budgets wie bisher.
+- Datenversion 29, damit eine alte App-Version das Feld beim Bearbeiten nicht still entfernt.

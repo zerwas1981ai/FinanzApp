@@ -331,9 +331,12 @@ function kategorieBereich(eintraege, daten, monate, heute, neu, erster) {
   // Zeile, ohne Warnfarbe – der Budgetbetrag steht im Tooltip
   const budgetAbw = new Map();
   if (art === 'ausgabe' && mitSchnitt) {
+    // D262: Ausgaben, die nicht gegen das Budget zählen, bleiben beim Vergleich mit dem Budget außen vor
+    const mitBudget = new Map(summenJeKategorie(eintraege.filter((e) => !e.buchung.ohneBudget), kategorien, art, schnittMonate)
+      .map((g) => [g.id, g.schnitt]));
     for (const g of gruppen) {
       const budget = budgetSchnitt(daten.budgets ?? [], g.id, schnittMonate, zustand.filter.kontoIds);
-      const p = budget == null ? null : veraenderungProzent(g.schnitt, budget);
+      const p = budget == null ? null : veraenderungProzent(mitBudget.get(g.id) ?? 0, budget);
       if (p != null) budgetAbw.set(g.id, { budget, p });
     }
   }

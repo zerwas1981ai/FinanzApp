@@ -23,7 +23,7 @@
 import { neueKategorie, INVESTITIONEN_UNTER, BARGELD_UNTER } from './startdaten.js';
 import { startReihenfolge } from './konten.js';
 
-export const DATENMODELL_VERSION = 28;
+export const DATENMODELL_VERSION = 29;
 
 /** Standard-Schwellen für Budgethinweise (in den Stammdaten änderbar) */
 export const STANDARD_EINSTELLUNGEN = Object.freeze({ id: 'hinweise', monate: 3, prozent: 10 });
@@ -325,6 +325,15 @@ export const MIGRATIONEN = [
         w.tagRegel ??= w.monatsletzter ? 'letzter' : 'datum';
         delete w.monatsletzter;
       }
+      return daten;
+    },
+  },
+  {
+    nach: 29,
+    beschreibung: 'Wiederkehrende Buchungen bekommen "ohneBudget" (D262): Schalter „Zählt gegen Budget“, bisherige zählen weiter. '
+      + 'Alte App-Versionen lesen diesen Stand nicht mehr.',
+    migriere(daten) {
+      for (const w of daten.wiederkehrend ?? []) w.ohneBudget ??= false;
       return daten;
     },
   },

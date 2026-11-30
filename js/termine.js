@@ -45,7 +45,7 @@ export function gekoppelteUmbuchungen(wiederkehrende, kategorien = []) {
       kontoId: w.umbuchungVonKontoId,
       gegenkontoId: w.kontoId,
       kategorieId: null,
-      budgetKategorieId: hauptVon.get(w.kategorieId) ?? null,
+      budgetKategorieId: w.ohneBudget ? null : hauptVon.get(w.kategorieId) ?? null, // D262
       umbuchungVonKontoId: null,
       partner: '',
       notiz: `Umbuchung für ${annahmeTitel(w, kategorien)}`,

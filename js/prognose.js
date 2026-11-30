@@ -343,6 +343,7 @@ export function zeitleiste(daten, heute, bisMonat = LETZTER_MONAT) {
       art: b.art, kontoId: b.kontoId, gegenkontoId: b.gegenkontoId, betragCent: b.betragCent, datum: b.datum,
       hauptId: hauptVon(b.kategorieId), unterId: b.kategorieId ?? null, text: [b.partner, b.notiz || kat.get(b.kategorieId)?.name || 'Umbuchung'].filter(Boolean).join(' · '), quelle: 'gebucht',
       projektId: b.projektId ?? null, budgetKategorieId: b.budgetKategorieId ?? null,
+      ohneBudget: Boolean(b.ohneBudget), // D262
       budgetCent: zaehltCent(b), // D214: offene Auslage verbraucht kein Budget
     });
   }
@@ -352,6 +353,7 @@ export function zeitleiste(daten, heute, bisMonat = LETZTER_MONAT) {
       merke({
         art: w.art, kontoId: w.kontoId, gegenkontoId: w.gegenkontoId, betragCent: t.betragCent, datum: t.datum,
         hauptId: hauptVon(w.kategorieId), unterId: w.kategorieId ?? null, text: annahmeTitel(w, kategorien), quelle: 'wiederkehrend', budgetKategorieId: w.budgetKategorieId ?? null,
+        ohneBudget: Boolean(w.ohneBudget), // D262
         // D227: gekoppelte Umbuchung → Änderungen gelten für ihre Ausgabe
         ref: { wiederkehrend: w.gekoppelt ?? w, termin: t.termin, einzelBetrag: t.einzelBetrag, verschoben: t.verschoben },
       });
@@ -416,8 +418,8 @@ export function zeitleiste(daten, heute, bisMonat = LETZTER_MONAT) {
         z.posten.push(posten);
       }
       // Budgetverbrauch – Projektausgaben laufen am Monatsbudget vorbei (D52)
-      // und nur auf dem eigenen Konto (D85)
-      if (x.art === 'ausgabe' && x.hauptId && !x.projektId) {
+      // und nur auf dem eigenen Konto (D85); D262: wiederkehrende Ausgaben mit „ohneBudget“ ebenso
+      if (x.art === 'ausgabe' && x.hauptId && !x.projektId && !x.ohneBudget) {
         const s = budgetSchluessel(x.kontoId, x.hauptId);
         istJe.set(s, (istJe.get(s) ?? 0) + (x.budgetCent ?? x.betragCent));
       }

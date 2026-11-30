@@ -239,6 +239,8 @@ export function baueWiederkehrend(eingabe, { konten, kategorien, alt = null, jet
     // Vertrag (Datenversion 18, D148): undefined = unverändert, '' oder null = keiner
     vertragId: eingabe.vertragId === undefined ? alt?.vertragId ?? null : eingabe.vertragId || null,
     umbuchungVonKontoId, // D227
+    // D262: zählt nicht gegen Budgets (nur Ausgaben); undefined = unverändert
+    ohneBudget: eingabe.art === 'ausgabe' && Boolean(eingabe.ohneBudget === undefined ? alt?.ohneBudget : eingabe.ohneBudget),
     erstelltAm: alt?.erstelltAm ?? jetzt,
     geaendertAm: jetzt,
     ...(alt?.testdaten ? { testdaten: true } : {}),

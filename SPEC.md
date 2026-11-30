@@ -83,7 +83,8 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
 - Budget: Es gilt pro Hauptkategorie, Konto und Monat. Nur Buchungen
   (echte, wiederkehrende, geplante) auf Unterkategorien auf DIESEM Konto
   verbrauchen es; Ausgaben auf Konten ohne eigenes Budget zählen gegen kein
-  Budget (D85). Nicht verbrauchter Rest verfällt am Monatsende.
+  Budget (D85). Wiederkehrende Ausgaben mit ausgeschaltetem „Zählt gegen Budget“
+  verbrauchen keins (D262). Nicht verbrauchter Rest verfällt am Monatsende.
 - Jahresbudget (D90): wirkt zu einem Monatsende, hälftig zum 30.06./31.12. oder
   je Quartalsende (Euro je Quartal). Rest einer abgelaufenen Tranche geht ins
   Restbudget zum 31.12., Überziehung verringert es; kein Übertrag ins neue Jahr.

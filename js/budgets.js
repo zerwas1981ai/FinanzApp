@@ -51,11 +51,12 @@ export function regelBetrag(b, monat) {
  * Hauptkategorie, deren Budget eine Bewegung verbraucht – oder null (D98).
  * Ausgaben ohne Projekt über ihre Unterkategorie; Umbuchungen (nur die abgebende Seite)
  * über die optional zugeordnete Budget-Kategorie, z. B. Urlaub per PayPal bezahlt.
+ * D262: Ausgaben mit `ohneBudget` (Schalter der wiederkehrenden Ausgabe) verbrauchen kein Budget.
  * Für Buchungen, Termine wiederkehrender und geplante Buchungen gleichermaßen.
  */
 export function budgetHauptVon(x, hauptVon) {
   if (x.art === 'umbuchung') return x.richtung === 'zu' ? null : (x.budgetKategorieId ?? null);
-  if (x.art !== 'ausgabe' || x.projektId) return null;
+  if (x.art !== 'ausgabe' || x.projektId || x.ohneBudget) return null;
   return hauptVon(x.kategorieId) ?? null;
 }
 

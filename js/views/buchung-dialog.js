@@ -174,14 +174,16 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
   const ausgleichFeld = h('label', { class: 'schalter feld-schalter aufrunden-feld', hidden: true }, ausgleichHaken, ausgleichText);
   betrag.feld.append(ausgleichFeld);
   const ausgleichVonName = konten.find((k) => k.id === ausgleich?.vonKontoId)?.name ?? '?';
+  const ohneBudget = Boolean(ref ? ref.ohneBudget : quelleW?.ohneBudget); // D262
   const pruefeAusgleich = () => {
+    const budgetText = ohneBudget ? '' : 'zählt gegen das Budget dort';
     let cent = 0;
     try { cent = liesBetrag() ?? 0; } catch { /* egal */ }
     const gilt = art === 'ausgabe' && ausgleichGilt(ausgleich, konto.select.value);
     ausgleichFeld.hidden = !gilt;
     ausgleichText.textContent = !gilt ? '' : gekoppelt
-      ? `Gekoppelte Umbuchung von „${ausgleichVonName}“ mitbuchen${cent > 0 ? `: ${formatEuro(cent)}` : ''} (zählt gegen das Budget dort)`
-      : `Von „${ausgleichVonName}“ ausgleichen${cent > 0 ? `: ${formatEuro(cent)}` : ''} (Umbuchung, zählt gegen das Budget dort)`;
+      ? `Gekoppelte Umbuchung von „${ausgleichVonName}“ mitbuchen${cent > 0 ? `: ${formatEuro(cent)}` : ''}${budgetText && ` (${budgetText})`}`
+      : `Von „${ausgleichVonName}“ ausgleichen${cent > 0 ? `: ${formatEuro(cent)}` : ''} (${['Umbuchung', budgetText].filter(Boolean).join(', ')})`;
   };
 
   // D214: Auslage (Ausgabe: bekomme ich zurück) bzw. Rückzahlung (Einnahme: für welche Auslage)
@@ -391,6 +393,7 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
         wiederkehrendId: buchung ? undefined : vorgaben.wiederkehrendId,
         faelligAm: buchung ? undefined : vorgaben.faelligAm,
         geplantId: buchung ? undefined : vorgaben.geplantId,
+        ohneBudget: buchung ? undefined : ohneBudget, // D262
         projektId: projekt ? projekt.select.value : undefined,
         vertragId: vertrag ? vertrag.select.value : undefined,
         relevant: art === 'ausgabe' && relevantHaken.checked,

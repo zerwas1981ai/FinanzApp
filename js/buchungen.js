@@ -23,6 +23,7 @@
 //   auslageId,              // ab Version 24 (D214), nur Einnahmen: Rückzahlung für diese Auslage (Buchungs-ID) oder null
 //   aufrundungFuer,         // ab Version 24 (D215), nur Umbuchungen: Aufrundung zu dieser Ausgabe (Buchungs-ID) oder null
 //   ausgleichFuer,          // ab Version 24 (D216), nur Umbuchungen: Ausgleich (z. B. Girokonto → PayPal) zu dieser Ausgabe oder null
+//   ohneBudget,             // ab Version 29 (D262), nur Ausgaben: verbraucht kein Budget (Schalter der wiederkehrenden Ausgabe)
 //   erstelltAm, geaendertAm, testdaten?
 // }
 
@@ -91,6 +92,8 @@ export function baueBuchungen(eingabe, { konten, bestehende = [], jetzt = new Da
     // Verbraucht das Budget dieser Hauptkategorie auf dem abgebenden Konto.
     budgetKategorieId: art !== 'umbuchung' ? null
       : (eingabe.budgetKategorieId === undefined ? bestehende[0]?.budgetKategorieId ?? null : eingabe.budgetKategorieId || null),
+    // D262: verbraucht kein Budget – kommt von der wiederkehrenden Ausgabe; undefined = unverändert
+    ohneBudget: art === 'ausgabe' && Boolean(eingabe.ohneBudget === undefined ? bestehende[0]?.ohneBudget : eingabe.ohneBudget),
     // Relevante Ausgabe (Datenversion 10): nur bei Ausgaben; undefined = unverändert
     relevant: art === 'ausgabe' && (eingabe.relevant === undefined ? Boolean(bestehende[0]?.relevant) : Boolean(eingabe.relevant)),
     relevantGruppe: art !== 'ausgabe' ? ''
@@ -314,13 +317,34 @@ export function ausgleichAnpassen(ausgabe, einstellung, alle, { konten, kategori
   const alt = ausgleicheVon([ausgabe.id], alle).filter((b) => !b.geloeschtAm);
   const soll = an && ausgabe.art === 'ausgabe' && !ausgabe.geloeschtAm && ausgleichGilt(einstellung, ausgabe.kontoId);
   if (!soll) return alt.map((b) => ({ ...b, geloeschtAm: jetzt, geaendertAm: jetzt }));
-  const zaehltGegenBudget = !ausgabe.projektId && !ausgabe.auslage;
+  const zaehltGegenBudget = !ausgabe.projektId && !ausgabe.auslage && !ausgabe.ohneBudget; // D262
   const hauptId = kategorien.find((k) => k.id === ausgabe.kategorieId)?.elternId ?? null;
   return baueBuchungen({
     art: 'umbuchung', betragCent: ausgabe.betragCent, datum: ausgabe.datum, kontoId: einstellung.vonKontoId, gegenkontoId: einstellung.kontoId,
     notiz: [einstellung.notiz ?? 'Ausgleich', ausgabe.partner].filter(Boolean).join(' '), status: ausgabe.status, ausgleichFuer: ausgabe.id,
     budgetKategorieId: zaehltGegenBudget ? hauptId : null,
   }, { konten, bestehende: alt, jetzt });
+}
+
+/**
+ * D262: Schalter „Zählt gegen Budget“ einer wiederkehrenden Ausgabe auf ihre schon gebuchten Termine übertragen
+ * (auch im Papierkorb), samt der Budget-Zuordnung ihrer Ausgleichs-/gekoppelten Umbuchungen. Der Wert steht an der
+ * Buchung selbst, damit er auch gilt, wenn die wiederkehrende Ausgabe später pausiert oder gelöscht wird.
+ * Ergebnis: { geaendert: [zu speichernde Datensätze], anzahl: geänderte Ausgaben }
+ */
+export function ohneBudgetUebertragen(w, alle, kategorien, jetzt = new Date().toISOString()) {
+  const ohneBudget = Boolean(w.ohneBudget);
+  const ausgaben = alle.filter((b) => b.art === 'ausgabe' && b.wiederkehrendId === w.id && Boolean(b.ohneBudget) !== ohneBudget);
+  const geaendert = ausgaben.map((b) => ({ ...b, ohneBudget, geaendertAm: jetzt }));
+  for (const b of ausgaben) {
+    const hauptId = kategorien.find((k) => k.id === b.kategorieId)?.elternId ?? null;
+    if (!hauptId || b.projektId || b.auslage) continue; // deren Umbuchungen haben ohnehin keine Zuordnung
+    const [vorher, nachher] = ohneBudget ? [hauptId, null] : [null, hauptId];
+    for (const u of ausgleicheVon([b.id], alle)) {
+      if ((u.budgetKategorieId ?? null) === vorher) geaendert.push({ ...u, budgetKategorieId: nachher, geaendertAm: jetzt });
+    }
+  }
+  return { geaendert, anzahl: ausgaben.length };
 }
 
 /* ---------- Datenbank-Operationen ---------- */

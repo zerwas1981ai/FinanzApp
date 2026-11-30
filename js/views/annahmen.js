@@ -8,6 +8,7 @@ import * as db from '../db.js';
 import { formatEuro, formatDatum, formatMonat, centZuEingabe, parseEuro, heuteIso } from '../format.js';
 import { dialog, frage, toast, eingabe, auswahl, datenGeaendert, bereichsWahl, kurzLang, kontoEtikett, verbinde, alsText } from '../ui.js';
 import { baueBudget, baueWiederkehrend, baueGeplant, geplantErledigt, haeufigstesKonto, mitAusnahme } from '../annahmen.js';
+import { ohneBudgetUebertragen } from '../buchungen.js';
 import { betragAm, terminBetrag, naechsterTermin, plusMonate, monatsende, annahmeTitel, budgetVorschlag, tagRegelVon, startNachRegel, TAGE_SCHRITT } from '../prognose.js';
 import { artWahl, fuelleKategorien, projektFeld, oeffneBuchungsdialog, partnerFeld, budgetZuordnungFeld, vertragFeld } from './buchung-dialog.js';
 import { VERTEILUNGEN, istJaehrlich } from '../jahresbudget.js';
@@ -402,6 +403,7 @@ function wiederkehrendZeile(w, daten, heute, kat, kontoName) {
     naechster ? `nächster Termin ${formatDatum(naechster.datum)}` : 'keine weiteren Termine',
     typeof zuordnung === 'function' ? zuordnung() : zuordnung,
     w.art === 'ausgabe' && w.umbuchungVonKontoId && ['gekoppelte Umbuchung von ', etikett(w.umbuchungVonKontoId)], // D227
+    w.art === 'ausgabe' && w.ohneBudget && 'zählt nicht gegen Budget', // D262
   ];
   const cent = naechster?.betragCent ?? terminBetrag(w, heute);
   // D94: feste Abweichungen je Kalendermonat
@@ -461,6 +463,12 @@ export function wiederkehrendDialog(w, daten, vorgaben = {}) {
   const konto = auswahl({ label: 'Konto', optionen: kontoOptionen, wert: v.kontoId ?? waehlbar[0].id });
   const gegenkonto = auswahl({ label: 'Auf Konto', optionen: kontoOptionen, wert: v.gegenkontoId ?? waehlbar.find((k) => k.id !== konto.select.value)?.id });
   const budgetFeld = budgetZuordnungFeld(kategorien, v.budgetKategorieId ?? null); // D98
+  // D262: Schalter „Zählt gegen Budget“ – nur bei Ausgaben
+  const budgetHaken = h('input', { type: 'checkbox', checked: !v.ohneBudget });
+  const budgetSchalter = h('div', { class: 'relevant-feld' },
+    h('label', { class: 'schalter feld-schalter' }, budgetHaken, 'Zählt gegen Budget'),
+    h('small', { class: 'feld-hilfe' }, 'Aus: Das Budget der Kategorie bleibt frei verfügbar, diese Ausgabe kommt in der Prognose dazu. '
+      + 'Gilt auch für schon gebuchte Termine und die gekoppelte Umbuchung.'));
   // D227: gekoppelte Umbuchung – nur bei Ausgaben; beim Buchen eines Termins wird sie mitgebucht
   const umbuchungVon = auswahl({
     label: 'Gekoppelte Umbuchung von Konto (optional)',
@@ -571,13 +579,14 @@ export function wiederkehrendDialog(w, daten, vorgaben = {}) {
     konto.feld.querySelector('label').textContent = istUmbuchung ? 'Von Konto' : 'Konto';
     if (!istUmbuchung) fuelleKategorien(kategorie.select, kategorien, art, v.kategorieId);
     umbuchungVon.feld.hidden = art !== 'ausgabe'; // D227
+    budgetSchalter.hidden = art !== 'ausgabe'; // D262
   }
   aktualisiere();
 
   dialog({
     titel: w ? 'Wiederkehrende Buchung bearbeiten' : (vorgaben.titel ?? 'Neue wiederkehrende Buchung'),
     inhalt: [
-      artKnoepfe, stufen.feld, kalender.feld, partner.feld, kategorie.feld, konto.feld, gegenkonto.feld, budgetFeld.feld, umbuchungVon.feld,
+      artKnoepfe, stufen.feld, kalender.feld, partner.feld, kategorie.feld, konto.feld, gegenkonto.feld, budgetFeld.feld, budgetSchalter, umbuchungVon.feld,
       intervall.feld, tagRegel.feld, h('div', { class: 'feld-paar' }, start.feld, ende.feld), notiz.feld, vertrag?.feld, vertragAnlegenFeld, ausnahmenListe,
     ].filter(Boolean),
     zusatz: w && {
@@ -614,9 +623,17 @@ export function wiederkehrendDialog(w, daten, vorgaben = {}) {
         partner: partner.input.value,
         vertragId: vertrag ? vertrag.select.value : (neuerVertragId ?? undefined), // D224: auch ohne Auswahlfeld
         umbuchungVonKontoId: umbuchungVon.select.value, // D227
+        ohneBudget: !budgetHaken.checked, // D262
       }, { konten, kategorien, alt: w });
       await db.speichere('wiederkehrend', { ...datensatz, ausnahmen });
-      toast(w ? 'Gespeichert' : 'Wiederkehrende Buchung angelegt');
+      // D262: umgelegter Schalter gilt auch für schon gebuchte Termine
+      let folge = '';
+      if (w && art === 'ausgabe' && Boolean(w.ohneBudget) !== datensatz.ohneBudget) {
+        const { geaendert, anzahl } = ohneBudgetUebertragen(datensatz, await db.alle('buchungen'), kategorien);
+        if (geaendert.length) await db.speichere('buchungen', geaendert);
+        if (anzahl) folge = ` – auch für ${anzahl} ${anzahl === 1 ? 'gebuchten Termin' : 'gebuchte Termine'} übernommen`;
+      }
+      toast((w ? 'Gespeichert' : 'Wiederkehrende Buchung angelegt') + folge);
       datenGeaendert();
     },
   });

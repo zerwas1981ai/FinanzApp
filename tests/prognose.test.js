@@ -304,7 +304,7 @@ test('Wiederkehrende Buchung bauen und prüfen', () => {
 test('Migration 2 → 23', () => {
   const v2 = { version: 2, konten: [], kategorien: [], buchungen: [{ id: 'b' }], abstimmungen: [] };
   const { daten } = migriereDaten(v2);
-  assert.equal(daten.version, 28);
+  assert.equal(daten.version, 29);
   assert.deepEqual(daten.budgets, []);
   assert.deepEqual(daten.archive, []);
   assert.deepEqual(daten.wiederkehrend, []);
@@ -326,7 +326,7 @@ test('Migration 3 → 8: Annahmen bekommen Schalter', () => {
   };
   const { daten } = migriereDaten(v3);
   assert.deepEqual(daten.budgets[0], { id: 'b1', aktiv: true });
-  assert.deepEqual(daten.wiederkehrend[0], { id: 'w1', aktiv: true, tagRegel: 'datum', partner: '', kalenderMonate: [], notiz: '', budgetKategorieId: null, vertragId: null });
+  assert.deepEqual(daten.wiederkehrend[0], { id: 'w1', aktiv: true, tagRegel: 'datum', ohneBudget: false, partner: '', kalenderMonate: [], notiz: '', budgetKategorieId: null, vertragId: null });
   assert.equal(daten.wiederkehrend[1].aktiv, false, 'vorhandene Werte bleiben');
   assert.equal(daten.wiederkehrend[1].tagRegel, 'letzter', 'D245: monatsletzter wird zu tagRegel');
 });
