@@ -4,6 +4,7 @@
 // D270 (Schritt 3+4): Bausparvertrag mit Anspar- und Darlehensphase, Zwischenfinanzierung (Betrag = Restschuld des Kredits
 // am Laufzeitende, nur Zinsen, Ende = Zuteilung), automatische Differenzzahlung bei der Ablösung (in der Prognose berechnet).
 // D271: Vorzeitige Ablösung des Bauspardarlehens an einem Tag – Restschuld als berechnete Einmalzahlung in der Prognose.
+// D273: Hinweis, wenn im letzten Monat der Laufzeit keine Rate mehr kommt; Vorschlag „Ende“ sucht bis Monatsende.
 // Reine Funktionen ohne Datenbank – mit `npm test` geprüft.
 //
 // Datensatz in der Sammlung "finanzierungen" (Datenversion 31, ab 32 mit gruppe, Entgelt und Zulage):
@@ -353,7 +354,8 @@ export function endeVorschlag(f, plan, { wiederkehrend = [] }) {
   if (!grund) return null;
   const monat = plan.abbezahltMonat ?? plan.endeMonat;
   const letzte = plan.monate.find((m) => m.monat === monat);
-  const bis = grund === 'abloesung' ? plan.abloesung.datum : grund === 'laufzeit' ? f.endeAm : monatsende(`${monat}-01`);
+  // D273: wie der Tilgungsplan bis Ende des letzten Monats (Rate am Monatsletzten nach einem Laufzeitende am 30.)
+  const bis = grund === 'abloesung' ? plan.abloesung.datum : monatsende(`${monat}-01`);
   const v = endeBis(w, bis, grund === 'abbezahlt' ? letzte?.rateCent : null);
   return v && { ...v, grund };
 }
@@ -374,6 +376,22 @@ export function sparEndeVorschlag(b, { wiederkehrend = [] }) {
   const w = wiederkehrend.find((x) => x.id === b.sparIds[0]);
   if (!w || (b.ratenIds ?? []).includes(w.id) || (w.stufen ?? []).some((x) => x.ab > b.zuteilungAm)) return null;
   return endeBis(w, b.zuteilungAm);
+}
+
+/**
+ * D273: Kommt im letzten Monat der Laufzeit keine Rate, obwohl vorher Raten kamen? (z. B. Rate am Monatsletzten mit Ende
+ * am 30. – der Termin am 31. fällt weg). Ergebnis: null | { monat, w (die wiederkehrende Buchung, die vorher endet, oder
+ * null), rateEnde, terminWaere (Termin in diesem Monat ohne das Ende) }
+ */
+export function letzteRateFehlt(f, plan, { wiederkehrend = [] }) {
+  if (!f.endeAm || plan.abbezahltMonat || plan.abloesung) return null;
+  const letzte = plan.monate.at(-1);
+  if (!letzte || letzte.monat !== plan.endeMonat || letzte.rateCent > 0 || !plan.monate.some((m) => m.rateCent > 0)) return null;
+  const monatsAnfang = `${plan.endeMonat}-01`;
+  const w = (f.ratenIds ?? []).map((id) => wiederkehrend.find((x) => x.id === id))
+    .find((x) => x?.ende && x.ende < monatsende(monatsAnfang)) ?? null;
+  const waere = w ? termine({ ...w, ende: null }, monatsAnfang, monatsende(monatsAnfang))[0] : null;
+  return { monat: plan.endeMonat, w, rateEnde: w?.ende ?? null, terminWaere: waere?.datum ?? null };
 }
 
 /** D270: neue Betragsstufe ab einem Datum (spätere Stufen entfallen) – für „Betrag anpassen“ */

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   monatsZins, zahlungen, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere,
-  sparplan, bausparPlan, zwischenPlan, zwischenVorschlaege, abgeleiteteZahlungen, endeBis, mitNeuemBetrag, sparEndeVorschlag,
+  sparplan, bausparPlan, zwischenPlan, zwischenVorschlaege, abgeleiteteZahlungen, endeBis, mitNeuemBetrag, sparEndeVorschlag, letzteRateFehlt,
 } from '../js/finanzierung.js';
 import { termine } from '../js/termine.js';
 import { migriereDaten, DATENMODELL_VERSION } from '../js/migrationen.js';
@@ -408,4 +408,25 @@ test('D272: Kein Vorschlag „Sparrate endet“, wenn dieselbe Buchung danach al
   // Monatsrate der Gruppe zählt sie nur einmal
   const [haus] = gruppiere([b], daten, '2026-03-10');
   assert.equal(haus.rateCent, 30000);
+});
+
+/* ---------- D273: letzte Rate fehlt (Rate am Monatsletzten, Ende am 30.) ---------- */
+
+test('D273: Hinweis, wenn im letzten Monat keine Rate mehr kommt; Vorschlag sucht bis Monatsende', () => {
+  const k = { ...kredit, endeAm: '2029-07-30' };
+  const letzter = { ...rate, start: '2026-01-31', tagRegel: 'letzter', stufen: [{ ab: '2026-01-31', betragCent: 100000 }] };
+  // Ohne Ende: Vorschlag nimmt den Termin am 31.07. (wie der Tilgungsplan), nicht den 30.06.
+  const p0 = tilgungsplan(k, { wiederkehrend: [letzter], buchungen: [] }, '2026-03-10');
+  assert.equal(p0.monate.at(-1).rateCent, 100000);
+  assert.equal(endeVorschlag(k, p0, { wiederkehrend: [letzter] }).termin, '2029-07-31');
+  assert.equal(letzteRateFehlt(k, p0, { wiederkehrend: [letzter] }), null);
+  // Ende am 30.07. → der Juli-Termin (31.07.) fällt weg
+  const mitEnde = { ...letzter, ende: '2029-07-30' };
+  const p = tilgungsplan(k, { wiederkehrend: [mitEnde], buchungen: [] }, '2026-03-10');
+  assert.equal(p.monate.at(-1).rateCent, 0);
+  assert.deepEqual(letzteRateFehlt(k, p, { wiederkehrend: [mitEnde] }),
+    { monat: '2029-07', w: mitEnde, rateEnde: '2029-07-30', terminWaere: '2029-07-31' });
+  // Fester Tag 30.: passt
+  const tag30 = { ...rate, start: '2026-01-30', ende: '2029-07-30', stufen: [{ ab: '2026-01-30', betragCent: 100000 }] };
+  assert.equal(letzteRateFehlt(k, tilgungsplan(k, { wiederkehrend: [tag30], buchungen: [] }, '2026-03-10'), { wiederkehrend: [tag30] }), null);
 });

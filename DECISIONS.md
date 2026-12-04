@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D272 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v165
+**Stand:** D274 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v167
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -52,6 +52,8 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Hausfinanzierung, Schritt 3+4: Bausparvertrag (Ansparphase mit Guthabenzins → Bauspardarlehen) und Zwischenfinanzierung (Betrag = Restschuld des Kredits, nur Zinsen, Differenz bei Ablösung automatisch als geplante Ausgabe); Vertragszinsen inkl. Guthabenzins sind die erlaubten Prozentzahlen (D270)
 - Vorzeitige Ablösung des Bauspardarlehens (Bausparvertrag): nach der Rate des Monats die Restschuld als berechnete Einmalzahlung in der Prognose, Konto/Kategorie wählbar; Rate endet per Vorschlag (D271)
 - Kein Vorschlag „Sparrate endet mit der Zuteilung“, wenn dieselbe wiederkehrende Buchung danach als Darlehensrate weiterläuft (D272)
+- Hinweis beim Kredit, wenn im letzten Monat der Laufzeit keine Rate mehr kommt; Vorschlag „Ende der Rate“ sucht bis Ende des letzten Monats (D273)
+- Aufgeklappte Bausteine zeigen nur die Kennzahlen (Darlehen: Restschuld heute, Abbezahlt bzw. Restschuld am Laufzeitende; Bausparvertrag: Guthaben heute/bei Zuteilung, Bauspardarlehen, Ablösung, Abbezahlt) plus Hinweise und Vorschläge (D274)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3337,3 +3339,24 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - Jetzt erscheint der Vorschlag nicht, wenn die Buchung auch als Darlehensrate verknüpft ist oder eine Betragsstufe nach der
   Zuteilung hat (`sparEndeVorschlag`). Die Monatsrate der Gruppe zählt eine solche Buchung nur einmal.
 - Wiederherstellen: Annahmen → Wiederkehrend → Buchung öffnen → „Letzter Termin“ leeren → Speichern.
+
+## D273 – Hinweis „letzte Rate fehlt“ im letzten Monat der Laufzeit
+*Vom Nutzer gemeldet, 04.12.2026: Laufzeit bis 30.07.2029, letzte Rate im Plan am 30.06., Juli mit Rate 0*
+- Ursache: Rate am **Monatsletzten** (oder Start an einem 31.) mit Ende 30.07. – der Juli-Termin wäre der 31.07. und fällt
+  weg. Der Tilgungsplan rechnet den letzten Monat dann nur mit Zins.
+- Neu: Hinweis beim Kredit (`letzteRateFehlt`): nennt den Monat, die Rate, ihr Ende und den Termin, der wegfällt, und sagt,
+  wo man es ändert (Annahmen → Wiederkehrend: „Tag im Monat“ oder „Letzter Termin“). Geändert wird nichts von selbst.
+- Der Vorschlag „Ende der Rate“ (D269) sucht beim Laufzeitende jetzt bis **Ende des letzten Monats** – wie der Tilgungsplan,
+  der alle Zahlungen dieses Monats zählt. Vorher hätte er bei einer Rate am Monatsletzten selbst das Ende 30.06. gesetzt.
+
+## D274 – Weniger Angaben in den aufgeklappten Bausteinen
+*Wunsch des Nutzers, 04.12.2026: Vertragsdaten sind nur für die Einstellungen relevant*
+- **Annuitätendarlehen / Bauspardarlehen:** nur „Restschuld heute“ und „Abbezahlt“ bzw. (mit Laufzeitende, nicht abbezahlt)
+  „Restschuld am Laufzeitende“ – die Werte der Kopfzeile.
+- **Bausparvertrag:** „Guthaben heute“ (bis zur Zuteilung), „Guthaben bei Zuteilung“, „Bauspardarlehen“, „Ablösung“ (falls
+  eingetragen) und „Abbezahlt“.
+- Weggefallen: Art, Zinssatz, Laufzeit, Rate, Sondertilgung, Jahresentgelt/Zulage, Startpunkt, Jahres- und Restsummen,
+  Auszahlung, Notiz – das steht unter „Bearbeiten“ bzw. im Tilgungsplan.
+- **Bleiben**, weil sie nur bei Bedarf erscheinen: Vorschläge („Ende eintragen“, „Betrag anpassen“), Hinweise (D273,
+  Rate läuft nach dem Ende weiter, Rate noch nicht verknüpft) und Warnungen (verknüpfte Buchung fehlt).
+- Zwischenfinanzierung unverändert.

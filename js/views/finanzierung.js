@@ -11,7 +11,7 @@ import { formatEuro, formatDatum, formatMonat, heuteIso, parseEuro, centZuEingab
 import { dialog, frage, toast, eingabe, auswahl, datenGeaendert, kurzLang } from '../ui.js';
 import { annahmeTitel, betragAm } from '../prognose.js';
 import {
-  ART_TEXT, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere, sparEndeVorschlag, zwischenVorschlaege, mitNeuemBetrag,
+  ART_TEXT, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere, sparEndeVorschlag, letzteRateFehlt, zwischenVorschlaege, mitNeuemBetrag,
 } from '../finanzierung.js';
 import { sortiereKonten } from '../konten.js';
 
@@ -72,21 +72,12 @@ function kreditZeile(f, p, daten, heute) {
   const zahlungText = (ids) => ids.map((id) => wiederkehrend.find((w) => w.id === id)).filter(Boolean)
     .map((w) => `${annahmeTitel(w, daten.kategorien)} (${formatEuro(betragAm(w.stufen, heute))})`).join(', ');
   const vorbei = p.endeMonat < p.dieserMonat || (p.abbezahltMonat && p.restschuldHeuteCent <= 0);
-  const bisText = f.endeAm ? 'Noch bis Laufzeitende' : 'Noch bis abbezahlt';
-  const summenText = (x) => `Zinsen ${formatEuro(x.zinsCent)} · Tilgung ${formatEuro(x.tilgungCent)}` + (x.entgeltCent ? ` · Entgelt ${formatEuro(x.entgeltCent)}` : '');
   const vorschlag = endeVorschlag(f, p, daten); // D269
-  const jahr = p.dieserMonat.slice(0, 4);
+  const ohneLetzte = letzteRateFehlt(f, p, daten); // D273
 
   const angaben = [
-    angabe('Art', `${ART_TEXT[f.art]} · Sollzins ${prozentText(f.sollzinsProzent)}`),
-    angabe('Läuft bis', f.endeAm ? formatDatum(f.endeAm) : 'kein festes Ende – bis es abbezahlt ist'),
-    angabe('Rate', zahlungText(f.ratenIds) || h('span', { class: 'warn-text' }, '⚠ wiederkehrende Buchung fehlt')),
-    f.sondertilgungIds?.length > 0 && angabe('Sondertilgung', zahlungText(f.sondertilgungIds) || '–'),
-    (f.zulageCent > 0 || f.entgeltCent > 0) && angabe('Jährlich', [
-      f.zulageCent > 0 && `Zulage ${formatEuro(f.zulageCent)} im ${MONATSNAMEN[f.zulageMonat - 1]}`,
-      f.entgeltCent > 0 && `Jahresentgelt ${formatEuro(f.entgeltCent)} im ${MONATSNAMEN[f.entgeltMonat - 1]}`,
-    ].filter(Boolean).join(' · ')),
-    angabe('Startpunkt', `${formatEuro(p.start.restschuldCent)} am ${formatDatum(p.start.datum)} laut Bank`),
+    // D274: nur die Kennzahlen aus der Kopfzeile; Vertragsdaten stehen unter „Bearbeiten“, Hinweise nur bei Bedarf
+    !zahlungText(f.ratenIds) && angabe('Achtung', h('span', { class: 'warn-text' }, '⚠ Die wiederkehrende Buchung mit der Rate fehlt – bitte unter „Bearbeiten“ wählen.')),
     !vorbei && angabe(`Restschuld heute (${formatDatum(heute)})`, h('strong', {}, formatEuro(p.restschuldHeuteCent)),
       p.naechste ? h('span', { class: 'klein gedaempft' }, ` · nächste Rate ${formatDatum(p.naechste.datum)}: Tilgung ${formatEuro(p.naechste.tilgungCent + p.naechste.sondertilgungCent)}`) : ''),
     p.abbezahltMonat
@@ -94,9 +85,6 @@ function kreditZeile(f, p, daten, heute) {
       : f.endeAm
         ? angabe(`Restschuld am ${formatDatum(f.endeAm)}`, h('strong', {}, formatEuro(p.restschuldAmEndeCent)), ' – muss dann abgelöst werden')
         : angabe('Abbezahlt', h('span', { class: 'warn-text' }, `nicht bis Ende 2050 – Rest dann ${formatEuro(p.restschuldAmEndeCent)}`)),
-    !vorbei && angabe(`${jahr}`, summenText(p.diesesJahr)),
-    !vorbei && angabe(bisText, summenText(p.nochBisEnde)),
-    p.bisher.zinsCent + p.bisher.tilgungCent > 0 && angabe(`Seit ${formatDatum(p.start.datum)}`, summenText(p.bisher)),
     p.fehlend.length > 0 && angabe('Achtung', h('span', { class: 'warn-text' }, 'Eine verknüpfte wiederkehrende Buchung gibt es nicht mehr – bitte unter „Bearbeiten“ neu wählen.')),
     // D269: Vorschlag „Ende der Rate eintragen“ (geändert wird erst nach dem Klick)
     vorschlag && angabe('Vorschlag', h('span', {},
@@ -112,10 +100,17 @@ function kreditZeile(f, p, daten, heute) {
           datenGeaendert();
         },
       }, 'Ende eintragen'))),
+    // D273: im letzten Monat der Laufzeit keine Rate mehr
+    ohneLetzte && angabe('Hinweis', h('span', { class: 'warn-text' },
+      `Im ${monatText(ohneLetzte.monat)} (letzter Monat der Laufzeit) kommt keine Rate mehr – der Tilgungsplan rechnet dort nur den Zins. `
+      + (ohneLetzte.w
+        ? `Die Rate „${annahmeTitel(ohneLetzte.w, daten.kategorien)}“ endet am ${formatDatum(ohneLetzte.rateEnde)}`
+          + (ohneLetzte.terminWaere ? `, ihr Termin in diesem Monat wäre der ${formatDatum(ohneLetzte.terminWaere)}` : '') + '. '
+        : '')
+      + 'Prüfe unter Annahmen → Wiederkehrend „Tag im Monat“ oder „Letzter Termin“ der Rate.')),
     !vorschlag && p.nachEnde > 0 && angabe('Hinweis', h('span', { class: 'warn-text' },
       `Die Rate läuft nach dem ${formatDatum(f.endeAm)} weiter (${p.nachEnde} Zahlungen in den 2 Jahren danach). ` +
       'Im Tilgungsplan zählen sie nicht; in der Prognose schon. Ein Ende kannst du bei der wiederkehrenden Buchung eintragen.')),
-    f.notiz && angabe('Notiz', f.notiz),
   ];
 
   const mitSonder = p.monate.some((m) => m.sondertilgungCent > 0 || m.zulageCent > 0);
@@ -318,27 +313,17 @@ function bausparZeile(f, p, daten, heute) {
   const sparEnde = sparEndeVorschlag(f, daten); // D272
   const darlehensEnde = p.darlehen ? endeVorschlag(p.darlehenF, p.darlehen, daten) : null;
   const angaben = [
-    angabe('Art', `Bausparvertrag · Bausparsumme ${formatEuro(f.bausparsummeCent)}` + (f.bewertungszahl != null ? ` · Bewertungszahl ${String(f.bewertungszahl).replace('.', ',')}` : '')),
-    angabe('Zuteilung', h('strong', {}, formatDatum(f.zuteilungAm)), p.zugeteilt ? '' : ' (erwartet, laut Bausparkasse)'),
-    angabe('Sparrate', zahlungText(f.sparIds, daten, heute) || h('span', { class: 'warn-text' }, '⚠ wiederkehrende Buchung fehlt')),
-    angabe('Startpunkt', `Guthaben ${formatEuro(sp.start.guthabenCent)} am ${formatDatum(sp.start.datum)} laut Bausparkasse`),
+    // D274: nur Guthaben, Bauspardarlehen, Ablösung, Abbezahlt; Vertragsdaten stehen unter „Bearbeiten“, Hinweise nur bei Bedarf
+    !zahlungText(f.sparIds, daten, heute) && angabe('Achtung', h('span', { class: 'warn-text' }, '⚠ Die wiederkehrende Buchung mit der Sparrate fehlt – bitte unter „Bearbeiten“ wählen.')),
     !p.zugeteilt && angabe(`Guthaben heute (${formatDatum(heute)})`, h('strong', {}, formatEuro(sp.guthabenHeuteCent))),
     angabe('Guthaben bei Zuteilung', h('strong', {}, formatEuro(sp.guthabenBeiZuteilungCent)),
       h('span', { class: 'klein gedaempft' }, ` · gespart ${formatEuro(sp.gespartCent)} · Zinsen ${formatEuro(sp.zinsenCent)}` + (sp.entgelteCent ? ` · Entgelte −${formatEuro(sp.entgelteCent)}` : ''))),
-    (f.entgeltCent > 0 || f.guthabenzinsProzent) && angabe('Jährlich', [
-      f.guthabenzinsProzent ? `Guthabenzins ${prozentText(f.guthabenzinsProzent)} zum 31.12.` : '',
-      f.entgeltCent > 0 ? `Jahresentgelt ${formatEuro(f.entgeltCent)} im ${MONATSNAMEN[f.entgeltMonat - 1]}` : '',
-    ].filter(Boolean).join(' · ')),
-    angabe('Auszahlung bei Zuteilung', h('strong', {}, formatEuro(p.auszahlungCent)), ` = Guthaben + Bauspardarlehen ${formatEuro(p.darlehenCent)}`),
-    angabe('Bauspardarlehen', `${formatEuro(p.darlehenCent)} · Sollzins ${prozentText(f.sollzinsProzent)}`),
-    angabe('Rate ab Zuteilung', zahlungText(f.ratenIds, daten, heute)
-      || h('span', { class: 'warn-text' }, 'noch nicht verknüpft – lege die Rate als wiederkehrende Buchung ab der Zuteilung an und wähle sie unter „Bearbeiten“.')),
-    f.sondertilgungIds?.length > 0 && angabe('Sondertilgung', zahlungText(f.sondertilgungIds, daten, heute)),
+    angabe('Bauspardarlehen', h('strong', {}, formatEuro(p.darlehenCent)), ` ab ${formatDatum(f.zuteilungAm)}`),
+    !p.darlehen && angabe('Hinweis', h('span', { class: 'warn-text' }, 'Rate des Bauspardarlehens noch nicht verknüpft – lege sie als wiederkehrende Buchung ab der Zuteilung an und wähle sie unter „Bearbeiten“.')),
     f.abloesungAm && angabe('Ablösung', abloesungText(f, p, daten)), // D271
     p.darlehen && (p.darlehen.abbezahltMonat
       ? angabe('Abbezahlt', h('strong', { class: 'plus' }, monatText(p.darlehen.abbezahltMonat)), ' (voraussichtlich)')
       : angabe('Abbezahlt', h('span', { class: 'warn-text' }, `nicht bis Ende 2050 – Rest dann ${formatEuro(p.darlehen.restschuldAmEndeCent)}`))),
-    p.zugeteilt && p.darlehen && angabe(`Restschuld heute (${formatDatum(heute)})`, h('strong', {}, formatEuro(p.darlehen.restschuldHeuteCent))),
     sparEnde && angabe('Vorschlag', h('span', {}, `Die Sparrate endet mit der Zuteilung – letzte Zahlung am ${formatDatum(sparEnde.datum)}. `,
       vorschlagKnopf('Ende eintragen', () => mitEndeDerRate(sparEnde), 'Ende der Sparrate eingetragen'))),
     darlehensEnde && angabe('Vorschlag', h('span', {}, darlehensEnde.grund === 'abloesung'
@@ -347,7 +332,6 @@ function bausparZeile(f, p, daten, heute) {
       + (darlehensEnde.letzteCent != null ? ` (letzte Rate nur ${formatEuro(darlehensEnde.letzteCent)})` : '') + '. ',
     vorschlagKnopf('Ende eintragen', () => mitEndeDerRate(darlehensEnde), 'Ende der Rate eingetragen'))),
     sp.fehlend.length > 0 && angabe('Achtung', h('span', { class: 'warn-text' }, 'Die verknüpfte Sparrate gibt es nicht mehr – bitte unter „Bearbeiten“ neu wählen.')),
-    f.notiz && angabe('Notiz', f.notiz),
   ];
   const inhalt = [
     h('div', { class: 'vertrag-angaben' }, ...angaben.filter(Boolean)),
