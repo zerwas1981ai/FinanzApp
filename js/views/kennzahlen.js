@@ -247,7 +247,10 @@ function terminDialog(t, titel) {
           '„Schon gebucht“ wählst du, wenn du sie bereits von Hand erfasst hast' +
           (w.projektId ? ' (ordne diese Buchung dann bitte selbst dem Projekt zu).' : '.')
         : '„Buchen“ öffnet den vorausgefüllten Buchungsdialog. „Überspringen“ passt auch, wenn du die Buchung schon von Hand erfasst hast.'),
-      h('div', { class: 'knopfreihe' }, verschieben, ueberspringen),
+      // D270: berechnete Differenzzahlung der Zwischenfinanzierung – nur buchen; ändern unter Projekte → Finanzierung
+      w.abgeleitet
+        ? h('p', { class: 'hinweis' }, 'Automatisch aus der Finanzierung berechnet (Differenz bei der Ablösung). Ändern unter Projekte → Finanzierung.')
+        : h('div', { class: 'knopfreihe' }, verschieben, ueberspringen),
     ],
     speichernText: 'Buchen',
     onSpeichern: () => {

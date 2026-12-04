@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D269 · Datenmodell 32 · DB-Struktur 14 · Cache finanzapp-v162
+**Stand:** D270 · Datenmodell 33 · DB-Struktur 14 · Cache finanzapp-v163
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -49,6 +49,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Ausgaben auf mehrere Kategorien aufteilen: eine Zeile mit ✂ zum Aufklappen, intern ein Datensatz je Teil (D263)
 - Hausfinanzierung, Schritt 1: Annuitätendarlehen mit Tilgungsplan unter Projekte → Finanzierung; Sollzins aus dem Vertrag ist die einzige erlaubte Prozentzahl (D265); ein Stand gilt genau an seinem Datum (D267); Restschuld heute tagesgenau (D268)
 - Hausfinanzierung, Schritt 2: Bauspardarlehen (bis abbezahlt, Jahresentgelt, Zulage), Klammer „Finanzierung“ wie „Haus“ mit Gesamtsummen, Vorschlag „Ende der Rate eintragen“ (D269)
+- Hausfinanzierung, Schritt 3+4: Bausparvertrag (Ansparphase mit Guthabenzins → Bauspardarlehen) und Zwischenfinanzierung (Betrag = Restschuld des Kredits, nur Zinsen, Differenz bei Ablösung automatisch als geplante Ausgabe); Vertragszinsen inkl. Guthabenzins sind die erlaubten Prozentzahlen (D270)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3289,3 +3290,26 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   darunter die Bausteine. Zeitleiste, Grafik und „schuldenfrei am …“ folgen mit Schritt 5.
 - Oben rechts zeigt jede Zeile die Restschuld heute (auch wenn „abbezahlt“ erst in der Zukunft liegt).
 - Knopf „+ Darlehen“ (statt „+ Kredit“), Dialog mit Art. Datenversion 32 (gruppe, entgeltCent/-Monat, zulageCent/-Monat).
+
+## D270 – Hausfinanzierung, Schritt 3+4: Bausparvertrag (Ansparphase) und Zwischenfinanzierung
+*Besprochen mit dem Nutzer, 04.12.2026*
+- Neue Art **Bausparvertrag (Ansparen → Darlehen)**: Bausparsumme, Bewertungszahl (nur Info), erwartete Zuteilung (laut
+  Bausparkasse, die App rechnet sie nicht), Guthaben-Startpunkt laut Bausparkasse, Guthabenzins, Jahresentgelt (Januar),
+  verknüpfte Sparrate (wiederkehrende Buchung; die höhere Rate ab Kreditende ist dort eine Betragsstufe). Keine Zulage.
+- **Ansparphase** (`sparplan`): Guthaben + Sparraten − Entgelt; Guthabenzins je Monat = Guthaben × Zins ÷ 12, gesammelt und
+  zum 31.12. bzw. bei der Zuteilung gutgeschrieben. Weitere Guthaben-Stände laut Bausparkasse gleichen ab wie D265/D267.
+- **Darlehensphase**: Bauspardarlehen = Bausparsumme − Guthaben bei Zuteilung, Rechnung wie D269. Die Rate legt der Nutzer
+  selbst als wiederkehrende Buchung an und verknüpft sie (bis dahin Hinweis); Sondertilgungen möglich.
+  Auszahlung = Guthaben + Bauspardarlehen. Stände laut Bank nach der Zuteilung landen im Bausparvertrag.
+- **Vorschlag**: Die Sparrate endet mit der Zuteilung – ein Klick setzt das Ende (wie D269, `endeBis`).
+- Neue Art **Zwischenfinanzierung** (eigener Baustein, eigener Zinssatz): **Betrag = Restschuld des verknüpften Kredits am
+  Laufzeitende** – ändert sich automatisch mit dem Kredit (Sondertilgungen, Stände laut Bank). Nur Zinsen bis zur Zuteilung
+  des verknüpften Bausparvertrags; die Zinszahlung ist eine verknüpfte wiederkehrende Ausgabe. Vorschläge per Klick:
+  „Betrag anpassen“ (neue Betragsstufe, ab 1 € Abweichung) und „Ende eintragen“ (mit der Zuteilung).
+- **Differenz bei der Ablösung**: Reicht die Auszahlung des Bausparvertrags nicht, erzeugt die App eine **geplante
+  Einmalausgabe** über den Differenzbetrag am Zuteilungstag, vom gewählten Konto, Kategorie wählbar (Vorgabe „Rate
+  Finanzierung“). Sie wird bei jedem Öffnen berechnet, nie gespeichert (`abgeleiteteZahlungen`, id `…#differenz`), steht in
+  Prognose und „Noch erwartet“; Verschieben/„Schon gebucht“ gibt es dafür nicht, Buchen schon – dann ist sie erledigt.
+- **Prozent-Regel**: Die Ausnahme gilt jetzt für **Zinssätze aus Verträgen** (Sollzins, Guthabenzins). Inflation und
+  Prozentsteigerungen bleiben ausgeschlossen.
+- Knopf „+ Baustein“, Dialog mit vier Arten. Datenversion 33 (Felder für Bausparvertrag und Zwischenfinanzierung).

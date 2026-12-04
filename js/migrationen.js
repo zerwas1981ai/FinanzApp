@@ -23,7 +23,7 @@
 import { neueKategorie, INVESTITIONEN_UNTER, BARGELD_UNTER } from './startdaten.js';
 import { startReihenfolge } from './konten.js';
 
-export const DATENMODELL_VERSION = 32;
+export const DATENMODELL_VERSION = 33;
 
 /** Standard-Schwellen für Budgethinweise (in den Stammdaten änderbar) */
 export const STANDARD_EINSTELLUNGEN = Object.freeze({ id: 'hinweise', monate: 3, prozent: 10 });
@@ -370,6 +370,27 @@ export const MIGRATIONEN = [
         f.entgeltMonat ??= null;
         f.zulageCent ??= 0;
         f.zulageMonat ??= null;
+      }
+      return daten;
+    },
+  },
+  {
+    nach: 33,
+    beschreibung: 'Hausfinanzierung Schritt 3+4 (D270): Bausparvertrag mit Anspar- und Darlehensphase (Bausparsumme, Bewertungszahl, '
+      + 'Zuteilung, Guthaben-Stände, Guthabenzins, Sparrate) und Zwischenfinanzierung (Kredit, Bausparvertrag, Konto und Kategorie '
+      + 'der Differenzzahlung). Alte App-Versionen lesen diesen Stand nicht mehr.',
+    migriere(daten) {
+      for (const f of daten.finanzierungen ?? []) {
+        f.bausparsummeCent ??= null;
+        f.bewertungszahl ??= null;
+        f.zuteilungAm ??= null;
+        f.guthabenStaende ??= [];
+        f.guthabenzinsProzent ??= null;
+        f.sparIds ??= [];
+        f.kreditId ??= null;
+        f.bausparId ??= null;
+        f.kontoId ??= null;
+        f.kategorieId ??= null;
       }
       return daten;
     },

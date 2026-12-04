@@ -19,6 +19,8 @@ const monatText = (m) => formatMonat(Number(m.slice(0, 4)), Number(m.slice(5, 7)
 /** posten: aus zeitleiste(); daten: braucht konten, kategorien, buchungen, projekte, budgets */
 export async function oeffnePostenDialog(posten, daten) {
   const { ref } = posten;
+  // D270: die berechnete Differenzzahlung lässt sich nicht als geplante Buchung bearbeiten
+  if (ref?.geplant?.abgeleitet) { toast('Automatisch aus der Finanzierung berechnet – ändern unter Projekte → Finanzierung.'); return null; }
   if (ref?.geplant) return geplantDialog(ref.geplant, daten);
   if (ref?.wiederkehrend) return terminAendern(posten);
   if (ref?.budget) return budgetAendern(ref.budget, daten);

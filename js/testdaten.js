@@ -107,6 +107,11 @@ export async function ladeTestdaten() {
   wiederkehrend('kreditrate', 'Hauskredit', 'ausgabe', giro, 60000, 'monatlich', tag(monate[0], 28), { kategorieId: kat('Wohnen', 'Rate Finanzierung'), ohneBudget: true, partner: '' });
   wiederkehrend('bausparrate', 'Bauspardarlehen', 'ausgabe', giro, 35000, 'monatlich', tag(monate[0], 15), { kategorieId: kat('Wohnen', 'Bausparvertrag'), ohneBudget: true }); // D269
   wiederkehrend('sondertilgung', 'Sondertilgung Hauskredit', 'ausgabe', tagesgeld, 300000, 'jaehrlich', `${Number(heute.slice(0, 4)) + 1}-11-15`, { kategorieId: kat('Wohnen', 'Rate Finanzierung'), ohneBudget: true });
+  // D270: Sparrate Bausparvertrag 3 (höher ab Kreditende) und Zinsen der Zwischenfinanzierung (erfunden)
+  const jahrJetzt = Number(heute.slice(0, 4));
+  wiederkehrend('sparrate3', 'Bausparvertrag 3', 'ausgabe', giro, 20000, 'monatlich', tag(monate[0], 15), { kategorieId: kat('Wohnen', 'Bausparvertrag'), ohneBudget: true });
+  if (wk.sparrate3) wk.sparrate3.stufen.push({ ab: `${jahrJetzt + 2}-07-15`, betragCent: 60000 });
+  wiederkehrend('zwischenzins', 'Zinsen Zwischenfinanzierung', 'ausgabe', giro, 20000, 'monatlich', `${jahrJetzt + 2}-07-30`, { kategorieId: kat('Wohnen', 'Rate Finanzierung'), ohneBudget: true, partner: '' });
   /* ---------- Verträge (D148, erfunden) ---------- */
   // Internet: 24 Monate ab vor knapp 2 Jahren → Kündigungsfrist naht (Hinweis oben in der Übersicht)
   const jahr = Number(heute.slice(0, 4));
@@ -178,6 +183,7 @@ export async function ladeTestdaten() {
     [27, 'ausgabe', giro, 3999, 'Lebensmittel', 'Supermarkt', ''],
     [28, 'ausgabe', giro, 60000, 'Wohnen', 'Rate Finanzierung', 'Hauskredit', 'kreditrate'], // D265
     [15, 'ausgabe', giro, 35000, 'Wohnen', 'Bausparvertrag', 'Bauspardarlehen', 'bausparrate'], // D269
+    [15, 'ausgabe', giro, 20000, 'Wohnen', 'Bausparvertrag', 'Bausparvertrag 3', 'sparrate3'], // D270
   ];
 
   const datensaetze = [];
@@ -189,7 +195,7 @@ export async function ladeTestdaten() {
       // Supermarkt abwechselnd bei zwei erfundenen Märkten, ein Einkauf je Monat ohne Angabe
       const supermarkt = { 6: 'Supermarkt Muster', 13: 'Discounter Beispiel', 20: 'Supermarkt Muster', 27: '' };
       const partner = unter === 'Supermarkt' ? supermarkt[t] : (PARTNER[unter] ?? '');
-      const eingabe = { art, betragCent, datum, kontoId: k.id, notiz, partner, status: 'gebucht', ohneBudget: ['kreditrate', 'bausparrate'].includes(wkSchluessel) };
+      const eingabe = { art, betragCent, datum, kontoId: k.id, notiz, partner, status: 'gebucht', ohneBudget: ['kreditrate', 'bausparrate', 'sparrate3'].includes(wkSchluessel) };
       if (art === 'umbuchung') eingabe.gegenkontoId = unter.id;
       else {
         eingabe.kategorieId = kat(haupt, unter);
@@ -228,8 +234,9 @@ export async function ladeTestdaten() {
 
   /* ---------- Hausfinanzierung (D265, erfunden) ---------- */
   // Startpunkt: Restschuld vor dem ersten Testmonat; nach zwei Monaten ein Stand laut Bank mit 3,12 € Abweichung
+  let kreditTest = null;
   if (wk.kreditrate) {
-    const kreditTest = {
+    kreditTest = {
       id: crypto.randomUUID(), art: 'annuitaet', name: 'Hauskredit (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 1.85, endeAm: `${jahr + 2}-06-30`,
       entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null,
       staende: [{ datum: plusTage(`${monate[0]}-01`, -1), restschuldCent: 8500000 }],
@@ -250,6 +257,27 @@ export async function ladeTestdaten() {
       ratenIds: [wk.bausparrate.id], sondertilgungIds: [],
       notiz: 'Erfundenes Bauspardarlehen', erstelltAm: jetzt, geaendertAm: jetzt, testdaten: true,
     });
+  }
+  // D270: Bausparvertrag in der Ansparphase und Zwischenfinanzierung bis zu seiner Zuteilung (erfunden)
+  if (wk.sparrate3) {
+    const leer = { endeAm: null, entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null, sondertilgungIds: [],
+      kreditId: null, bausparId: null, kontoId: null, kategorieId: null, erstelltAm: jetzt, geaendertAm: jetzt, testdaten: true };
+    const bsv3 = {
+      ...leer, id: crypto.randomUUID(), art: 'bausparvertrag', name: 'Bausparvertrag 3 (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 2.45,
+      entgeltCent: 1200, entgeltMonat: 1, staende: [], ratenIds: [],
+      bausparsummeCent: 5000000, bewertungszahl: 30.5, zuteilungAm: `${jahr + 4}-11-30`,
+      guthabenStaende: [{ datum: plusTage(`${monate[0]}-01`, -1), guthabenCent: 800000 }], guthabenzinsProzent: 0.1, sparIds: [wk.sparrate3.id],
+      notiz: 'Erfundener Bausparvertrag – Rate des Bauspardarlehens noch nicht verknüpft',
+    };
+    await db.speichere('finanzierungen', bsv3);
+    if (kreditTest && wk.zwischenzins) {
+      await db.speichere('finanzierungen', {
+        ...leer, id: crypto.randomUUID(), art: 'zwischenfinanzierung', name: 'Zwischenfinanzierung (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 3.9,
+        staende: [], ratenIds: [wk.zwischenzins.id], bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [],
+        kreditId: kreditTest.id, bausparId: bsv3.id, kontoId: giro.id, kategorieId: kat('Wohnen', 'Rate Finanzierung'),
+        notiz: 'Erfundene Zwischenfinanzierung',
+      });
+    }
   }
 
   /* ---------- Budgets ---------- */

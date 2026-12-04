@@ -46,6 +46,9 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
   „Haus“), Sollzins (%), läuft bis (beim Bauspardarlehen optional), Ständen laut Bank (erster = Startpunkt), verknüpften
   wiederkehrenden Buchungen für Rate und Sondertilgungen, Jahresentgelt und Zulage (Betrag, Monat). Tilgungsplan je Monat
   (30/360), Restschuld heute tagesgenau (D268), am Laufzeitende bzw. „abbezahlt“, Abweichung zu späteren Ständen laut Bank.
+  D270: Bausparvertrag (Bausparsumme, Bewertungszahl, Zuteilung, Guthaben-Stände, Guthabenzins, Sparrate; Ansparplan bis zur
+  Zuteilung, danach Bauspardarlehen) und Zwischenfinanzierung (Kredit, Bausparvertrag, Konto, Kategorie, Zinszahlung; Betrag =
+  Restschuld des Kredits am Laufzeitende, nur Zinsen; fehlender Betrag bei der Ablösung als berechnete geplante Ausgabe).
 - Wiederkehrende Buchung: Intervall (wöchentlich/zweiwöchentlich/monatlich/vierteljährlich/halbjährlich/jährlich, D197, D245),
   Tag im Monat (wie erster Termin, Beginn = 1. (D246), Mitte = 15., 3 Tage vor Monatsende, Monatsletzter; D245), Start, optional Ende, Wertänderungen ab Datum, feste Abweichung je
   Kalendermonat (jedes Jahr, D94), einzelne Monate überspringen oder verschieben;
@@ -80,7 +83,7 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
    früher geplanten Szenarien „Was wäre wenn“, siehe DECISIONS.md D51.)
 4. Annahmen (Umschalter Budgets · Wiederkehrende · Verträge · Energie · Geplante, D160/D191/D193/D233): wiederkehrende Buchungen, Budgets für die Zukunft, geplante
    Einmalbuchungen. Nur absolute Werte, KEINE Prozentsteigerungen oder
-   Inflation (einzige Ausnahme: Sollzins aus dem Kreditvertrag, D265). Ein/Aus-Schalter je Posten, um ihn für die Prognose
+   Inflation (einzige Ausnahme: Zinssätze aus Verträgen, D265, D270). Ein/Aus-Schalter je Posten, um ihn für die Prognose
    auszuschalten, ohne etwas zu löschen.
 5. Stammdaten (Umschalter Konten · Kategorien · Empfänger · Daten & Sicherheit · Papierkorb · Einstellungen, D180/D205/D236)
 

@@ -1,7 +1,10 @@
 // Tests zu D265 (Hausfinanzierung, Schritt 1: Annuitätendarlehen) – nur erfundene Testdaten
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { monatsZins, zahlungen, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere } from '../js/finanzierung.js';
+import {
+  monatsZins, zahlungen, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere,
+  sparplan, bausparPlan, zwischenPlan, zwischenVorschlaege, abgeleiteteZahlungen, endeBis, mitNeuemBetrag,
+} from '../js/finanzierung.js';
 import { termine } from '../js/termine.js';
 import { migriereDaten, DATENMODELL_VERSION } from '../js/migrationen.js';
 
@@ -166,11 +169,15 @@ test('Eingaben prüfen und Datensatz bauen', () => {
 });
 
 test('Migration auf Version 31 legt die Sammlung „finanzierungen“ an; 32 ergänzt gruppe, Entgelt und Zulage', () => {
-  assert.equal(DATENMODELL_VERSION, 32);
+  assert.equal(DATENMODELL_VERSION, 33);
   const { daten } = migriereDaten({ version: 30, buchungen: [] });
   assert.deepEqual(daten.finanzierungen, []);
   const { daten: d32 } = migriereDaten({ version: 31, finanzierungen: [{ id: 'f', art: 'annuitaet', name: 'K' }] });
-  assert.deepEqual(d32.finanzierungen[0], { id: 'f', art: 'annuitaet', name: 'K', gruppe: '', entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null });
+  assert.deepEqual(d32.finanzierungen[0], {
+    id: 'f', art: 'annuitaet', name: 'K', gruppe: '', entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null,
+    bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [],
+    kreditId: null, bausparId: null, kontoId: null, kategorieId: null,
+  });
 });
 
 /* ---------- D269: Schritt 2 – Bauspardarlehen ---------- */
@@ -241,4 +248,105 @@ test('D269: Bauspardarlehen prüfen – Ende optional, Entgelt/Zulage brauchen e
   assert.deepEqual([f.art, f.endeAm, f.zulageCent, f.zulageMonat, f.entgeltCent, f.entgeltMonat, f.gruppe], ['bauspardarlehen', null, 7000, 5, 0, null, 'Haus']);
   assert.throws(() => baueFinanzierung({ ...ok, entgeltCent: 2400 }), /Jahresentgelt: bitte den Monat/);
   assert.throws(() => baueFinanzierung({ ...ok, art: 'annuitaet' }), /bis wann/);
+});
+
+/* ---------- D270: Schritt 3+4 – Bausparvertrag, Zwischenfinanzierung, Differenzzahlung ---------- */
+
+const spar3 = { id: 'w-spar3', art: 'ausgabe', kontoId: 'k1', start: '2026-01-10', intervall: 'monatlich', tagRegel: 'datum',
+  stufen: [{ ab: '2026-01-10', betragCent: 30000 }, { ab: '2029-07-10', betragCent: 90000 }] };
+const rate3 = { id: 'w-rate3', art: 'ausgabe', kontoId: 'k1', start: '2032-12-15', intervall: 'monatlich', tagRegel: 'datum', stufen: [{ ab: '2032-12-15', betragCent: 45000 }] };
+const zinsW = { id: 'w-zins', art: 'ausgabe', kontoId: 'k1', start: '2029-07-30', intervall: 'monatlich', tagRegel: 'datum', stufen: [{ ab: '2029-07-30', betragCent: 10000 }] };
+const bsv3 = {
+  id: 'f-bsv3', art: 'bausparvertrag', name: 'BSV 3', gruppe: 'Haus', bausparsummeCent: 8100000, bewertungszahl: 34.861, zuteilungAm: '2032-11-30',
+  guthabenStaende: [{ datum: '2025-12-31', guthabenCent: 2000000 }], guthabenzinsProzent: 0.5, entgeltCent: 1200, entgeltMonat: 1,
+  sparIds: ['w-spar3'], sollzinsProzent: 2, ratenIds: ['w-rate3'], sondertilgungIds: [], staende: [],
+};
+const grossKredit = { ...kredit, id: 'f-kredit', staende: [{ datum: '2025-12-31', restschuldCent: 15000000 }] };
+const zwischen = { id: 'f-zf', art: 'zwischenfinanzierung', name: 'Zwischen', gruppe: 'Haus', sollzinsProzent: 3.6, kreditId: 'f-kredit', bausparId: 'f-bsv3',
+  ratenIds: ['w-zins'], kontoId: 'k-tg', kategorieId: 'kat-rate' };
+const alleF = [grossKredit, bsv3, zwischen];
+const daten3 = { wiederkehrend: [rate, spar3, rate3, zinsW], buchungen: [] };
+
+test('D270: Ansparphase – Sparraten, Jahresentgelt im Januar, Guthabenzins zum 31.12. und bei Zuteilung', () => {
+  const p = sparplan(bsv3, daten3, '2026-03-10');
+  const [jan] = p.monate;
+  assert.deepEqual([jan.monat, jan.sparCent, jan.entgeltCent, jan.zinsCent], ['2026-01', 30000, 1200, 0]);
+  const dez = p.monate.find((m) => m.monat === '2026-12');
+  assert.ok(dez.zinsCent > 0, 'Zins zum 31.12. gutgeschrieben');
+  const letzte = p.monate.at(-1);
+  assert.equal(letzte.monat, '2032-11');
+  assert.equal(letzte.datum, '2032-11-30');
+  assert.ok(letzte.zinsCent > 0, 'Zins bei Zuteilung gutgeschrieben');
+  assert.equal(p.guthabenBeiZuteilungCent, 2000000 + p.gespartCent + p.zinsenCent - p.entgelteCent);
+  assert.equal(p.monate.find((m) => m.monat === '2029-08').sparCent, 90000, 'höhere Sparrate ab Kreditende');
+  assert.equal(p.guthabenHeuteCent, p.monate[2].guthabenCent); // März-Sparrate am 10.03. schon gezahlt
+});
+
+test('D270: Darlehensphase – Darlehen = Bausparsumme − Guthaben, Tilgungsplan ab Zuteilung', () => {
+  const p = bausparPlan(bsv3, daten3, '2026-03-10');
+  assert.equal(p.darlehenCent, 8100000 - p.spar.guthabenBeiZuteilungCent);
+  assert.equal(p.auszahlungCent, 8100000);
+  assert.equal(p.darlehen.monate[0].monat, '2032-12');
+  assert.equal(p.darlehen.monate[0].zinsCent, monatsZins(p.darlehenCent, 2));
+  assert.ok(p.darlehen.abbezahltMonat);
+  assert.equal(p.restschuldHeuteCent, 0, 'vor der Zuteilung keine Restschuld');
+  assert.equal(bausparPlan({ ...bsv3, ratenIds: [] }, daten3, '2026-03-10').darlehen, null, 'ohne Rate noch kein Tilgungsplan');
+  // Sparrate endet mit der Zuteilung (Vorschlag)
+  const v = endeBis(spar3, bsv3.zuteilungAm);
+  assert.equal(v.termin, '2032-11-10');
+});
+
+test('D270: Zwischenfinanzierung – Betrag folgt der Restschuld des Kredits, nur Zinsen bis zur Zuteilung', () => {
+  const p = zwischenPlan(zwischen, alleF, daten3, '2026-03-10');
+  const kreditEnde = tilgungsplan(grossKredit, daten3, '2026-03-10').restschuldAmEndeCent;
+  assert.equal(p.betragCent, kreditEnde);
+  assert.equal(p.zinsCent, monatsZins(kreditEnde, 3.6));
+  assert.deepEqual([p.monate[0].monat, p.monate.at(-1).monat], ['2029-07', '2032-11']);
+  assert.ok(p.monate.every((m) => m.restschuldCent === kreditEnde), 'keine Tilgung');
+  assert.equal(p.differenzCent, kreditEnde - 8100000);
+  // Sondertilgung beim Kredit → Betrag der Zwischenfinanzierung sinkt automatisch
+  const sonderW = { ...sonder, start: '2026-12-15' };
+  const mitSonder = [{ ...grossKredit, sondertilgungIds: ['w-sonder'] }, bsv3, zwischen];
+  const p2 = zwischenPlan(zwischen, mitSonder, { ...daten3, wiederkehrend: [...daten3.wiederkehrend, sonderW] }, '2026-03-10');
+  assert.ok(p2.betragCent < p.betragCent);
+  assert.equal(zwischenPlan({ ...zwischen, kreditId: 'weg' }, alleF, daten3, '2026-03-10').fehlt, 'kredit');
+});
+
+test('D270: Vorschläge zur Zinszahlung – Betrag anpassen und Ende bei Zuteilung', () => {
+  const p = zwischenPlan(zwischen, alleF, daten3, '2026-03-10');
+  const v = zwischenVorschlaege(zwischen, p, daten3, '2026-03-10');
+  assert.deepEqual([v.betrag.ab, v.betrag.betragCent, v.betrag.bisherCent], ['2029-07-30', p.zinsCent, 10000]);
+  assert.equal(v.ende.termin, '2032-11-30');
+  const neu = mitNeuemBetrag(zinsW, v.betrag.ab, v.betrag.betragCent);
+  const v2 = zwischenVorschlaege(zwischen, p, { wiederkehrend: [neu] }, '2026-03-10');
+  assert.equal(v2.betrag, null);
+});
+
+test('D270: Differenzzahlung erscheint automatisch als geplante Einmalbuchung (nie gespeichert)', () => {
+  const [g] = abgeleiteteZahlungen(alleF, daten3, '2026-03-10');
+  const p = zwischenPlan(zwischen, alleF, daten3, '2026-03-10');
+  assert.equal(g.id, 'f-zf#differenz');
+  assert.deepEqual([g.art, g.kontoId, g.kategorieId, g.datum, g.betragCent], ['ausgabe', 'k-tg', 'kat-rate', '2032-11-30', p.differenzCent]);
+  // Bausparsumme reicht → keine Differenzzahlung
+  assert.deepEqual(abgeleiteteZahlungen([grossKredit, { ...bsv3, bausparsummeCent: 99999999 }, zwischen], daten3, '2026-03-10'), []);
+});
+
+test('D270: Klammer „Haus“ mit Bausparvertrag und Zwischenfinanzierung', () => {
+  const [haus] = gruppiere([{ ...grossKredit, gruppe: 'Haus' }, bsv3, zwischen], daten3, '2026-03-10');
+  assert.equal(haus.bausteine.length, 3);
+  assert.equal(haus.rateCent, 100000 + 30000, 'Kreditrate + Sparrate; Zins der Zwischenfinanzierung läuft noch nicht');
+  assert.equal(haus.restschuldHeuteCent, tilgungsplan(grossKredit, daten3, '2026-03-10').restschuldHeuteCent);
+});
+
+test('D270: Bausparvertrag und Zwischenfinanzierung prüfen', () => {
+  const b = baueFinanzierung({ ...bsv3, name: 'B' });
+  assert.deepEqual([b.art, b.zuteilungAm, b.sparIds, b.ratenIds, b.endeAm], ['bausparvertrag', '2032-11-30', ['w-spar3'], ['w-rate3'], null]);
+  assert.ok(baueFinanzierung({ ...bsv3, name: 'B', ratenIds: [] }), 'Rate darf bis zur Zuteilung fehlen');
+  assert.throws(() => baueFinanzierung({ ...bsv3, name: 'B', bausparsummeCent: 0 }), /Bausparsumme/);
+  assert.throws(() => baueFinanzierung({ ...bsv3, name: 'B', guthabenStaende: [] }), /Guthaben/);
+  assert.throws(() => baueFinanzierung({ ...bsv3, name: 'B', sparIds: [] }), /Sparrate/);
+  const z = baueFinanzierung({ ...zwischen, name: 'Z' });
+  assert.deepEqual([z.kreditId, z.bausparId, z.kontoId, z.kategorieId, z.staende], ['f-kredit', 'f-bsv3', 'k-tg', 'kat-rate', []]);
+  assert.throws(() => baueFinanzierung({ ...zwischen, name: 'Z', kontoId: '' }), /Konto/);
+  assert.throws(() => baueFinanzierung({ ...zwischen, name: 'Z', ratenIds: [] }), /Zinsen/);
 });

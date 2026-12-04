@@ -8,8 +8,8 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 
 ## Aktueller Stand
 - Alle Grundfunktionen sind fertig und online (GitHub Pages); seitdem Verbesserungsrunden auf Wunsch.
-- Letzte Entscheidung: D269, Cache-Version in sw.js: finanzapp-v162, Datenmodell-Version 32.
-- Hausfinanzierung (D265) in 6 Schritten: Schritt 1 (Annuitätendarlehen) und 2 (Bauspardarlehen, Klammer „Haus“, D269) fertig; jeden weiteren Schritt vorher mit dem Nutzer besprechen.
+- Letzte Entscheidung: D270, Cache-Version in sw.js: finanzapp-v163, Datenmodell-Version 33.
+- Hausfinanzierung (D265) in 6 Schritten: Schritt 1 (Annuitätendarlehen), 2 (Bauspardarlehen, Klammer „Haus“, D269) und 3+4 (Bausparvertrag Ansparphase, Zwischenfinanzierung, D270) fertig; jeden weiteren Schritt vorher mit dem Nutzer besprechen.
 - Tests mit `npm test`, alle grün. `tests/wegweiser.test.js` prüft, ob diese Zeile, der Wegweiser in DECISIONS.md und sw.js zum Code passen.
 - Noch nicht am echten Handy geprüft: Monatswechsel per Wischen (D200), Zurück-Taste schließt Dialoge (D176), Tempo mit vielen Daten;
   Auslagen/Aufrunden/Ausgleich (D214–D216) noch nicht mit echten Daten und Abgleich zwischen zwei Geräten.
@@ -41,7 +41,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 - Bei Konflikten (beide Geräte geändert) MUSS die App nachfragen und darf nie still überschreiben.
 - Die App schlägt nur vor (Budgethinweise, Erkennung, Preisänderung …); geändert wird erst nach einem Klick.
 - Umbuchungen zählen in Auswertungen NIE als Einnahme oder Ausgabe; offene Auslagen und Rückzahlungen auch nicht (D214, `zaehltCent`).
-- Nur absolute Werte: keine Prozentsteigerungen, keine Inflation. Einzige Ausnahme: Sollzins aus dem Kreditvertrag (D265).
+- Nur absolute Werte: keine Prozentsteigerungen, keine Inflation. Einzige Ausnahme: Zinssätze aus Verträgen (Sollzins, Guthabenzins; D265, D270).
 - Zukunftsmonate werden bei jedem Öffnen berechnet, nie gespeichert.
 - Geplante Einmalbuchungen werden bei Eingang der echten Buchung erledigt, nie doppelt gezählt.
 - Gelöschte Buchungen kommen zuerst in den Papierkorb.

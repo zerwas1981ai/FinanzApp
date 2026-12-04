@@ -2,6 +2,7 @@
 // Zwischensummen und Kontoabstimmung (Etappe 2), "Noch erwartet" (Etappe 4) und die
 // Zeitleiste bis 2050 je Konto oder für "Alle Konten" (Etappe 5).
 
+import { abgeleiteteZahlungen } from '../finanzierung.js';
 import { teileKategorien, teileListe, teileMarke } from './teile-anzeige.js';
 import { h } from '../dom.js';
 import * as db from '../db.js';
@@ -50,9 +51,11 @@ let abstimmDaten = null;
 const mitWischen = new WeakSet();
 
 export async function zeigeUebersicht(container) {
-  const namen = ['konten', 'kategorien', 'buchungen', 'abstimmungen', 'budgets', 'wiederkehrend', 'hinweise', 'einstellungen', 'geplant', 'projekte', 'vertraege', 'monatsnotizen', 'relevant', 'zaehler'];
+  const namen = ['konten', 'kategorien', 'buchungen', 'abstimmungen', 'budgets', 'wiederkehrend', 'hinweise', 'einstellungen', 'geplant', 'projekte', 'vertraege', 'monatsnotizen', 'relevant', 'zaehler', 'finanzierungen'];
   const werte = await Promise.all(namen.map((s) => db.alle(s)));
   const alleDaten = Object.fromEntries(namen.map((n, i) => [n, werte[i]]));
+  // D270: automatische Differenzzahlung der Zwischenfinanzierung – berechnet, nie gespeichert
+  alleDaten.geplant = [...alleDaten.geplant, ...abgeleiteteZahlungen(alleDaten.finanzierungen, alleDaten, heuteIso())];
   // Nur eingeschaltete Annahmen (Ein/Aus-Häkchen) zählen in Prognose und Zeitleiste
   const daten = nurWirksam(alleDaten);
   abstimmDaten = daten; // D204
