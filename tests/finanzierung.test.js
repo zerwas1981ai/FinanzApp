@@ -437,3 +437,33 @@ test('D273: Hinweis, wenn im letzten Monat keine Rate mehr kommt; Vorschlag such
   const tag30 = { ...rate, start: '2026-01-30', ende: '2029-07-30', stufen: [{ ab: '2026-01-30', betragCent: 100000 }] };
   assert.equal(letzteRateFehlt(k, tilgungsplan(k, { wiederkehrend: [tag30], buchungen: [] }, '2026-03-10'), { wiederkehrend: [tag30] }), null);
 });
+
+/* ---------- D277: Sondertilgungen der Zwischenfinanzierung ---------- */
+
+test('D277: Sondertilgung senkt Restschuld, Zinsen danach und die Differenz', () => {
+  const ohne = zwischenPlan(zwischen, alleF, daten3, '2026-03-10');
+  const sonderZ = { id: 'w-zsonder', art: 'ausgabe', kontoId: 'k1', start: '2030-06-15', intervall: 'jaehrlich', tagRegel: 'datum', stufen: [{ ab: '2030-06-15', betragCent: 1000000 }] };
+  const z = { ...zwischen, sondertilgungIds: ['w-zsonder'] };
+  const daten = { ...daten3, wiederkehrend: [...daten3.wiederkehrend, sonderZ] };
+  const p = zwischenPlan(z, [grossKredit, bsv3, z], daten, '2026-03-10');
+  const jun = p.monate.find((m) => m.monat === '2030-06');
+  const jul = p.monate.find((m) => m.monat === '2030-07');
+  assert.equal(jun.zinsCent, ohne.zinsCent, 'Zins im Monat der Sondertilgung noch auf die alte Restschuld');
+  assert.equal(jun.sondertilgungCent, 1000000);
+  assert.equal(jun.restschuldCent, ohne.betragCent - 1000000);
+  assert.equal(jul.zinsCent, monatsZins(ohne.betragCent - 1000000, 3.6));
+  assert.equal(p.sondertilgungenCent, 3000000, 'Juni 2030, 2031, 2032');
+  assert.equal(p.restschuldBeiAbloesungCent, ohne.betragCent - 3000000);
+  assert.equal(p.differenzCent, ohne.differenzCent - 3000000);
+  assert.ok(p.zinsenGesamtCent < ohne.zinsenGesamtCent);
+  // Monatszeilen wie im Tilgungsplan; Jahressummen für die Tabelle
+  assert.deepEqual([jul.rateCent, jul.tilgungCent], [jul.zinsCent, 0]);
+  assert.equal(p.jahre.find((j) => j.jahr === 2030).sondertilgungCent, 1000000);
+  // Zinsen in der Prognose folgen der Restschuld
+  const zinsJul = abgeleiteteZahlungen([grossKredit, bsv3, z], daten, '2026-03-10').find((g) => g.id === 'f-zf#zins-2030-07');
+  assert.equal(zinsJul.betragCent, jul.zinsCent);
+  // Restschuld heute während der Laufzeit
+  assert.equal(zwischenPlan(z, [grossKredit, bsv3, z], daten, '2030-07-10').restschuldHeuteCent, ohne.betragCent - 1000000);
+  // Speichern: Sondertilgungen bleiben erhalten
+  assert.deepEqual(baueFinanzierung({ ...z, name: 'Z' }).sondertilgungIds, ['w-zsonder']);
+});

@@ -114,6 +114,7 @@ export async function ladeTestdaten() {
   // D271: Rate des Bauspardarlehens ab der Zuteilung (erfunden)
   wiederkehrend('bausparrate3', 'Bauspardarlehen 3', 'ausgabe', giro, 30000, 'monatlich', `${jahrJetzt + 4}-12-15`, { kategorieId: kat('Wohnen', 'Bausparvertrag'), ohneBudget: true });
   // D276: Zinsen rechnet die App selbst – die alte wiederkehrende Zinszahlung bleibt, um den Hinweis „Ausschalten“ zu zeigen
+  wiederkehrend('zwischensonder', 'Sondertilgung Zwischenfinanzierung', 'ausgabe', tagesgeld, 500000, 'jaehrlich', `${jahrJetzt + 2}-12-15`, { kategorieId: kat('Wohnen', 'Rate Finanzierung'), ohneBudget: true }); // D277
   wiederkehrend('zwischenzins', 'Zinsen Zwischenfinanzierung', 'ausgabe', giro, 20000, 'monatlich', `${jahrJetzt + 2}-07-30`, { kategorieId: kat('Wohnen', 'Rate Finanzierung'), ohneBudget: true, partner: '' });
   /* ---------- Verträge (D148, erfunden) ---------- */
   // Internet: 24 Monate ab vor knapp 2 Jahren → Kündigungsfrist naht (Hinweis oben in der Übersicht)
@@ -278,7 +279,7 @@ export async function ladeTestdaten() {
     if (kreditTest && wk.zwischenzins) {
       await db.speichere('finanzierungen', {
         ...leer, id: crypto.randomUUID(), art: 'zwischenfinanzierung', name: 'Zwischenfinanzierung (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 3.9,
-        staende: [], ratenIds: [wk.zwischenzins.id], bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [],
+        staende: [], ratenIds: [wk.zwischenzins.id], sondertilgungIds: wk.zwischensonder ? [wk.zwischensonder.id] : [], bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [],
         kreditId: kreditTest.id, bausparId: bsv3.id, kontoId: giro.id, kategorieId: kat('Wohnen', 'Rate Finanzierung'),
         notiz: 'Erfundene Zwischenfinanzierung',
       });

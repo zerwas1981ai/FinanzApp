@@ -7,6 +7,7 @@
 // D273: Hinweis, wenn im letzten Monat der Laufzeit keine Rate mehr kommt; Vorschlag „Ende“ sucht bis Monatsende.
 // D276: Zinsen der Zwischenfinanzierung berechnet die App selbst (Betrag × Sollzins ÷ 12) und trägt sie je Monat
 // (am Monatsletzten, zuletzt am Zuteilungstag) als geplante Ausgaben in die Prognose ein – keine wiederkehrende Buchung mehr.
+// D277: Sondertilgungen der Zwischenfinanzierung (wiederkehrende Buchungen) senken Restschuld, Zinsen und Differenz.
 // Reine Funktionen ohne Datenbank – mit `npm test` geprüft.
 //
 // Datensatz in der Sammlung "finanzierungen" (Datenversion 31, ab 32 mit gruppe, Entgelt und Zulage):
@@ -24,7 +25,8 @@
 //     ab Datenversion 34 (D271): abloesungAm (null | Tag der vorzeitigen Ablösung, nach der Rate des Monats) mit
 //     kontoId + kategorieId für die Restzahlung.
 //   art 'zwischenfinanzierung': kreditId (Restschuld dieses Kredits am Laufzeitende = Betrag), bausparId (löst ab bei Zuteilung),
-//     sollzinsProzent, kontoId + kategorieId (für Zinsen und Differenzzahlung, D276); ratenIds = frühere wiederkehrende
+//     sollzinsProzent, kontoId + kategorieId (für Zinsen und Differenzzahlung, D276), sondertilgungIds (D277);
+//     ratenIds = frühere wiederkehrende
 //     Zinszahlung (nur noch für den Hinweis „Ausschalten“, D276).
 //   staende: [{ datum, restschuldCent }] (Restschuld laut Bank, z. B. Jahresauszug; der erste ist der Startpunkt,
 //            jeder weitere setzt die Rechnung auf den Bankwert und zeigt die Abweichung),
@@ -258,7 +260,7 @@ export function baueFinanzierung(eingabe, { finanzierungen = [], alt = null, jet
   if (endeAm && staende[0].datum.slice(0, 7) >= endeAm.slice(0, 7)) throw new Error('Der erste Stand muss vor dem Laufzeitende liegen.');
   const ratenIds = [...new Set(eingabe.ratenIds ?? [])];
   if (['annuitaet', 'bauspardarlehen'].includes(art) && !ratenIds.length) throw new Error('Bitte die wiederkehrende Buchung mit der Rate wählen.');
-  const sondertilgungIds = art === 'zwischenfinanzierung' ? [] : [...new Set(eingabe.sondertilgungIds ?? [])].filter((id) => !ratenIds.includes(id));
+  const sondertilgungIds = [...new Set(eingabe.sondertilgungIds ?? [])].filter((id) => !ratenIds.includes(id)); // D277: auch Zwischenfinanzierung
 
   // D270: Bausparvertrag
   const bs = { bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [], abloesungAm: null };
@@ -508,9 +510,12 @@ export function bausparPlan(b, daten, heute) {
  * nur Zinsen (Restschuld × Sollzins ÷ 12 je Monat) bis zur Zuteilung des verknüpften Bausparvertrags. Dort wird sie mit
  * der Auszahlung (Guthaben + Bauspardarlehen) abgelöst; was fehlt, ist die Differenzzahlung.
  * D276: Die Zinsen zahlt man am Monatsletzten (zuletzt am Zuteilungstag); die App trägt sie selbst in die Prognose ein.
- * Ergebnis: { fehlt ('kredit'|'bauspar'|null), betragCent, beginn, ende, zinsCent (je Monat), monate: [{ monat, datum,
- *   zinsCent, restschuldCent, vergangen }], zinsenGesamtCent, auszahlungCent, differenzCent (> 0 = zahlst du dazu,
- *   < 0 = Überschuss), restschuldHeuteCent, aktiv (heute zwischen Beginn und Ende) }
+ * D277: Sondertilgungen (verknüpfte wiederkehrende Buchungen) senken die Restschuld; der Zins eines Monats gilt für die
+ *   Restschuld zu Monatsbeginn (wie beim Kredit). Monatszeilen wie im Tilgungsplan (Rate = Zins, Tilgung 0).
+ * Ergebnis: { fehlt ('kredit'|'bauspar'|null), betragCent, beginn, ende, zinsCent (erster Monat), zinsHeuteCent,
+ *   monate: [{ monat, datum, zinsCent, rateCent, tilgungCent, sondertilgungCent, zulageCent, entgeltCent, restschuldCent,
+ *   vergangen }], jahre, dieserMonat, zinsenGesamtCent, sondertilgungenCent, restschuldBeiAbloesungCent, auszahlungCent,
+ *   differenzCent (> 0 = zahlst du dazu, < 0 = Überschuss), restschuldHeuteCent, aktiv (heute zwischen Beginn und Ende), fehlend }
  */
 export function zwischenPlan(z, alle, daten, heute) {
   const kredit = alle.find((x) => x.id === z.kreditId && x.endeAm);
@@ -519,12 +524,25 @@ export function zwischenPlan(z, alle, daten, heute) {
   const betragCent = tilgungsplan(kredit, daten, heute).restschuldAmEndeCent;
   const beginn = kredit.endeAm;
   const ende = bauspar.zuteilungAm;
-  const zinsCent = monatsZins(betragCent, z.sollzinsProzent);
+  const { liste, fehlend } = zahlungen({ ratenIds: [], sondertilgungIds: z.sondertilgungIds ?? [] }, daten, beginn, ende);
+  const sonderJeMonat = new Map();
+  for (const x of liste) sonderJeMonat.set(x.datum.slice(0, 7), (sonderJeMonat.get(x.datum.slice(0, 7)) ?? 0) + x.cent);
   const monate = [];
+  let rest = betragCent;
   for (let monat = plusMonate(beginn.slice(0, 7), 1); monat <= ende.slice(0, 7); monat = plusMonate(monat, 1)) {
     const datum = monat === ende.slice(0, 7) ? ende : monatsende(`${monat}-01`);
-    monate.push({ monat, datum, zinsCent, restschuldCent: betragCent, vergangen: datum <= heute });
+    const zins = monatsZins(rest, z.sollzinsProzent);
+    const sondertilgungCent = Math.min(sonderJeMonat.get(monat) ?? 0, rest);
+    rest -= sondertilgungCent;
+    monate.push({
+      monat, datum, zinsCent: zins, rateCent: zins, tilgungCent: 0, sondertilgungCent, zulageCent: 0, entgeltCent: 0,
+      restschuldCent: rest, vergangen: datum <= heute,
+    });
   }
+  const zinsCent = monate[0]?.zinsCent ?? monatsZins(betragCent, z.sollzinsProzent);
+  const dieserMonat = heute.slice(0, 7);
+  const restschuldBeiAbloesungCent = monate.at(-1)?.restschuldCent ?? betragCent;
+  const aktiv = heute > beginn && heute < ende;
   const auszahlungCent = bausparPlan(bauspar, daten, heute).auszahlungCent;
   return {
     fehlt: null,
@@ -534,12 +552,18 @@ export function zwischenPlan(z, alle, daten, heute) {
     beginn,
     ende,
     zinsCent,
+    zinsHeuteCent: monate.find((m) => m.monat === dieserMonat)?.zinsCent ?? 0,
     monate,
-    zinsenGesamtCent: zinsCent * monate.length,
+    jahre: jahresSummen(monate),
+    dieserMonat,
+    zinsenGesamtCent: monate.reduce((x, m) => x + m.zinsCent, 0),
+    sondertilgungenCent: monate.reduce((x, m) => x + m.sondertilgungCent, 0),
+    restschuldBeiAbloesungCent,
     auszahlungCent,
-    differenzCent: betragCent - auszahlungCent,
-    restschuldHeuteCent: heute > beginn && heute < ende ? betragCent : 0,
-    aktiv: heute > beginn && heute < ende,
+    differenzCent: restschuldBeiAbloesungCent - auszahlungCent,
+    restschuldHeuteCent: aktiv ? (monate.filter((m) => m.datum <= heute).at(-1)?.restschuldCent ?? betragCent) : 0,
+    aktiv,
+    fehlend,
   };
 }
 
@@ -622,7 +646,7 @@ export function gruppiere(finanzierungen, daten, heute) {
     g.bausteine.push({ f, plan });
     g.restschuldHeuteCent += Math.max(0, plan.restschuldHeuteCent ?? 0);
     if (f.art === 'zwischenfinanzierung') { // D276: Zinsen aus der Rechnung, solange sie läuft
-      if (plan.aktiv) g.rateCent += plan.zinsCent;
+      if (plan.aktiv) g.rateCent += plan.zinsHeuteCent;
       gruppen.set(name, g);
       continue;
     }

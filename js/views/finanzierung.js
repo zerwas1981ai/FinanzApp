@@ -5,6 +5,7 @@
 // D270 (Schritt 3+4): Bausparvertrag (Ansparen → Darlehen) und Zwischenfinanzierung mit Differenzzahlung.
 // D271: vorzeitige Ablösung des Bauspardarlehens mit Restzahlung in der Prognose.
 // D276: Zinsen der Zwischenfinanzierung berechnet die App selbst (keine wiederkehrende Buchung mehr).
+// D277: Zwischenfinanzierung mit Monatstabelle und Sondertilgungen. D278: wiederkehrende Zahlungen per Suchfeld wählen.
 
 import { h } from '../dom.js';
 import * as db from '../db.js';
@@ -247,24 +248,53 @@ function standDialog(f, daten, heute, rechnung = f) {
   });
 }
 
-/** Wiederkehrende Ausgaben als Häkchen-Liste (für Rate und Sondertilgungen) */
+/**
+ * Wiederkehrende Ausgaben wählen (Rate, Sparrate, Sondertilgungen) – D278: per Suchfeld statt ganzer Liste;
+ * gewählte Zahlungen stehen darüber im Baustein (mit × zum Entfernen).
+ */
 function zahlungsWahl(titel, hilfe, daten, gewaehlt) {
   const heute = heuteIso();
   const ausgaben = (daten.wiederkehrend ?? []).filter((w) => w.art === 'ausgabe')
     .sort((a, b) => annahmeTitel(a, daten.kategorien).localeCompare(annahmeTitel(b, daten.kategorien), 'de'));
-  const haken = ausgaben.map((w) => ({
-    w,
-    input: h('input', { type: 'checkbox', checked: gewaehlt.includes(w.id) }),
-  }));
+  const text = (w) => `${annahmeTitel(w, daten.kategorien)} · ${formatEuro(betragAm(w.stufen, heute))}`;
+  const ids = [...gewaehlt].filter((id) => ausgaben.some((w) => w.id === id));
+  const liste = h('div', { class: 'wahl-liste' });
+  const treffer = h('div', { class: 'wahl-treffer', hidden: true });
+  const suche = h('input', { type: 'search', class: 'eingabe', placeholder: 'Wiederkehrende Zahlung suchen …', 'aria-label': `${titel}: suchen`, autocomplete: 'off' });
+
+  const zeigeGewaehlt = () => {
+    liste.replaceChildren(...ids.map((id) => {
+      const w = ausgaben.find((x) => x.id === id);
+      return h('span', { class: 'wahl-eintrag' }, text(w), w.aktiv === false ? h('span', { class: 'klein gedaempft' }, ' (ausgeschaltet)') : '',
+        h('button', { type: 'button', class: 'wahl-weg', 'aria-label': `${annahmeTitel(w, daten.kategorien)} entfernen`,
+          onclick: () => { ids.splice(ids.indexOf(id), 1); zeigeGewaehlt(); zeigeTreffer(); } }, '×'));
+    }));
+    liste.hidden = ids.length === 0;
+  };
+  const zeigeTreffer = () => {
+    const q = suche.value.trim().toLowerCase();
+    if (!q) { treffer.hidden = true; treffer.replaceChildren(); return; }
+    const passend = ausgaben.filter((w) => !ids.includes(w.id) && text(w).toLowerCase().includes(q)).slice(0, 8);
+    treffer.replaceChildren(...(passend.length ? passend.map((w) => h('button', {
+      type: 'button', class: 'wahl-treffer-zeile',
+      onclick: () => { ids.push(w.id); suche.value = ''; zeigeGewaehlt(); zeigeTreffer(); suche.focus(); },
+    }, text(w), w.aktiv === false ? h('span', { class: 'klein gedaempft' }, ' (ausgeschaltet)') : '')) : [h('p', { class: 'leer klein' }, 'Keine passende wiederkehrende Ausgabe.')]));
+    treffer.hidden = false;
+  };
+  suche.addEventListener('input', zeigeTreffer);
+  suche.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); treffer.querySelector('.wahl-treffer-zeile')?.click(); } // erster Treffer
+    if (e.key === 'Escape' && suche.value) { e.preventDefault(); e.stopPropagation(); suche.value = ''; zeigeTreffer(); }
+  });
+  zeigeGewaehlt();
+
   const feld = h('div', { class: 'feld' },
     h('span', { class: 'feld-label' }, titel),
     ausgaben.length
-      ? h('div', { class: 'haken-liste' }, haken.map(({ w, input }) => h('label', { class: 'schalter' }, input,
-        `${annahmeTitel(w, daten.kategorien)} · ${formatEuro(betragAm(w.stufen, heute))}`,
-        w.aktiv === false ? h('span', { class: 'klein gedaempft' }, ' (ausgeschaltet)') : '')))
-      : h('p', { class: 'leer' }, 'Noch keine wiederkehrenden Ausgaben – lege die Rate zuerst unter „Wiederkehrend“ an.'),
+      ? h('div', { class: 'wahl' }, liste, suche, treffer)
+      : h('p', { class: 'leer' }, 'Noch keine wiederkehrenden Ausgaben – lege die Zahlung zuerst unter „Wiederkehrend“ an.'),
     hilfe && h('small', { class: 'feld-hilfe' }, hilfe));
-  return { feld, ids: () => haken.filter((x) => x.input.checked).map((x) => x.w.id) };
+  return { feld, ids: () => [...ids] };
 }
 
 /** Knopf für einen Vorschlag, der eine wiederkehrende Buchung ändert (geändert wird erst nach dem Klick) */
@@ -432,14 +462,12 @@ function zwischenZeile(f, p, daten, heute) {
   const alte = alteZinszahlungen(f, daten); // D276
   const konto = (daten.konten ?? []).find((k) => k.id === f.kontoId);
   const kat = (daten.kategorien ?? []).find((k) => k.id === f.kategorieId);
+  // D277: nur Betrag, Zeitraum, Ablösung, Differenz; darunter die Monate wie bei den anderen Bausteinen
   const angaben = [
-    angabe('Art', `Zwischenfinanzierung · Sollzins ${prozentText(f.sollzinsProzent)} · nur Zinsen`),
     angabe('Betrag', h('strong', {}, formatEuro(p.betragCent)), ` = Restschuld „${p.kredit.name}“ am ${formatDatum(p.beginn)} (passt sich automatisch an)`),
     angabe('Zeitraum', `${formatDatum(p.beginn)} bis zur Zuteilung „${p.bauspar.name}“ am ${formatDatum(p.ende)} (${p.monate.length} Monate)`),
-    // D276: Zinsen = Betrag × Sollzins ÷ 12, am Monatsletzten (zuletzt am Zuteilungstag) automatisch in der Prognose
-    angabe('Zinsen', h('strong', {}, `${formatEuro(p.zinsCent)} / Monat`), ` · gesamt ${formatEuro(p.zinsenGesamtCent)} – am Monatsletzten von `
-      + `${konto?.name ?? '?'} als „${kat?.name ?? '?'}“. Steht automatisch in der Prognose.`),
-    angabe('Ablösung', `Auszahlung „${p.bauspar.name}“ ${formatEuro(p.auszahlungCent)} (Guthaben + Bauspardarlehen)`),
+    angabe('Ablösung', `Auszahlung „${p.bauspar.name}“ ${formatEuro(p.auszahlungCent)}`
+      + (p.sondertilgungenCent > 0 ? ` · Restschuld dann ${formatEuro(p.restschuldBeiAbloesungCent)} (nach Sondertilgungen)` : '')),
     p.differenzCent > 0
       ? angabe('Differenz', h('strong', { class: 'negativ' }, formatEuro(p.differenzCent)),
         ` zahlst du am ${formatDatum(p.ende)} dazu – von ${konto?.name ?? '?'} als „${kat?.name ?? '?'}“. Steht automatisch in der Prognose.`)
@@ -448,13 +476,15 @@ function zwischenZeile(f, p, daten, heute) {
     ...alte.map((w) => angabe('Vorschlag', h('span', { class: 'warn-text' },
       `Die wiederkehrende Buchung „${annahmeTitel(w, daten.kategorien)}“ zählt die Zinsen doppelt – die App rechnet sie jetzt selbst. `),
     vorschlagKnopf('Ausschalten', () => ({ ...w, aktiv: false, geaendertAm: new Date().toISOString() }), 'Wiederkehrende Zinszahlung ausgeschaltet'))),
-    f.notiz && angabe('Notiz', f.notiz),
+    p.fehlend.length > 0 && angabe('Achtung', h('span', { class: 'warn-text' }, 'Eine verknüpfte Sondertilgung gibt es nicht mehr – bitte unter „Bearbeiten“ neu wählen.')),
   ];
   // D275: aktueller Stand – vor Beginn und nach der Ablösung 0 €
   return aufklappZeile(f, h('strong', {}, formatEuro(p.restschuldHeuteCent)), [
     h('div', { class: 'vertrag-angaben' }, ...angaben.filter(Boolean)),
+    h('div', { class: 'tag-kopf' }, h('span', {}, 'Zinsen (am Monatsletzten)'), h('span', { class: 'klein gedaempft' }, 'Jahr antippen für die Monate')),
+    ...planTabelle(f, p, p.sondertilgungenCent > 0),
     bearbeiten,
-  ]);
+  ].filter(Boolean));
 }
 
 /** Baustein anlegen oder bearbeiten – vier Arten (D269, D270); die Felder passen sich der Art an */
@@ -530,7 +560,6 @@ function kreditDialog(f, daten) {
     zwischenFeld.hidden = a !== 'zwischenfinanzierung';
     zahlungFeld.hidden = !(a === 'zwischenfinanzierung' || (a === 'bausparvertrag' && abloesung.input.value));
     setzeText(kontoWahl.feld, a === 'zwischenfinanzierung' ? 'Zinsen und Differenz von Konto' : 'Restzahlung von Konto');
-    sonder.feld.hidden = a === 'zwischenfinanzierung';
     raten.feld.hidden = a === 'zwischenfinanzierung'; // D276: Zinsen rechnet die App selbst
     setzeText(ende.feld, a === 'bauspardarlehen' ? 'Läuft bis (optional)' : 'Läuft bis', a === 'bauspardarlehen' ? 'Leer lassen: läuft, bis es abbezahlt ist.' : 'Ende der Laufzeit bzw. der Zinsbindung.');
     setzeText(zins.feld, a === 'bausparvertrag' ? 'Sollzins des Bauspardarlehens in %' : 'Sollzins in % (gebunden)');
@@ -574,7 +603,7 @@ function kreditDialog(f, daten) {
         gruppe: gruppe.input.value,
         sollzinsProzent: parseProzent(zins.input.value),
         ratenIds: a === 'zwischenfinanzierung' ? (f?.ratenIds ?? []) : raten.ids(), // D276: frühere Zinszahlung nur für den Hinweis
-        sondertilgungIds: a === 'zwischenfinanzierung' ? [] : sonder.ids(),
+        sondertilgungIds: sonder.ids(), // D277: auch bei der Zwischenfinanzierung
         entgeltCent: parseEuro(entgelt.input.value || '0', 'Jahresentgelt'),
         entgeltMonat: Number(entgeltMonat.select.value),
         zulageCent: a === 'bauspardarlehen' ? parseEuro(zulage.input.value || '0', 'Zulage') : 0,

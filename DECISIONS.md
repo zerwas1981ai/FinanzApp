@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D276 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v169
+**Stand:** D278 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v171
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -56,6 +56,8 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Aufgeklappte Bausteine zeigen nur die Kennzahlen (Darlehen: Restschuld heute, Abbezahlt bzw. Restschuld am Laufzeitende; Bausparvertrag: Guthaben heute/bei Zuteilung, Bauspardarlehen, Ablösung, Abbezahlt) plus Hinweise und Vorschläge (D274)
 - Kopfzeile der Bausteine nur mit Name und aktuellem Stand (auch Zwischenfinanzierung, vor Beginn 0 €); Abstand nach dem Aufklappen (D275)
 - Zinsen der Zwischenfinanzierung berechnet die App (Betrag × Sollzins ÷ 12) und trägt sie am Monatsletzten in die Prognose ein; keine wiederkehrende Zinszahlung mehr (D276)
+- Zwischenfinanzierung: Sondertilgungen (wiederkehrende Buchungen) senken Restschuld, Zinsen und Differenz; Angaben nur Betrag, Zeitraum, Ablösung, Differenz, darunter die Monatstabelle (D277)
+- Wiederkehrende Zahlungen im Baustein-Dialog per Suchfeld wählen; gewählte stehen darüber mit × (D278)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3383,3 +3385,19 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   **„Ausschalten“** (erst nach dem Klick). Im Dialog gibt es keine Auswahl „Zinszahlung“ mehr; die Vorschläge
   „Betrag anpassen“/„Ende eintragen“ zur Zinszahlung (D270) entfallen.
 - Beim Bausparvertrag steht hinter „Guthaben bei Zuteilung“ kein Zusatz mehr (gespart, Zinsen, Entgelte).
+
+## D277 – Zwischenfinanzierung: Monatstabelle und Sondertilgungen
+*Wunsch des Nutzers, 04.12.2026*
+- Aufgeklappt nur noch **Betrag, Zeitraum, Ablösung, Differenz** (dazu Vorschläge/Warnungen bei Bedarf); darunter die
+  Monate/Jahre wie bei den anderen Bausteinen (gleiche Tabelle: Rate = Zins, Tilgung 0, Sondertilgung, Restschuld).
+- **Sondertilgungen**: verknüpfte wiederkehrende Buchungen wie bei den Darlehen (Dialog „Sondertilgungen“). Der Zins eines
+  Monats gilt für die Restschuld zu Monatsbeginn; danach sinken Zinsen (auch die berechneten Zinsposten in der Prognose)
+  und die Restschuld bei der Ablösung – und damit die Differenzzahlung. „Ablösung“ nennt dann die Restschuld nach
+  Sondertilgungen. Monatsrate der Klammer = Zins des laufenden Monats.
+
+## D278 – Wiederkehrende Zahlungen im Baustein per Suchfeld wählen
+*Wunsch des Nutzers, 04.12.2026*
+- Statt der ganzen Häkchen-Liste aller wiederkehrenden Ausgaben gibt es je Auswahl (Rate, Sparrate, Sondertilgungen) ein
+  **Suchfeld**: Tippen zeigt bis zu 8 passende Ausgaben (Name, Kategorie, Betrag), ein Klick bzw. Enter wählt den ersten.
+- Gewählte Zahlungen stehen **darüber im Baustein** als Einträge mit „ד zum Entfernen; Escape leert das Suchfeld.
+- Gespeichert wird wie bisher (ratenIds, sparIds, sondertilgungIds).

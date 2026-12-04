@@ -1617,6 +1617,17 @@ body:not(.umbuchungen-sichtbar) .ub-ausblendbar { display: none; }
 .vertrag-inhalt { padding: 0 4px 12px 28px; }
 .vertrag-angaben { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0 0 8px; }
 .finanzierung .vertrag-inhalt { padding-top: 14px; } /* D275: Luft zwischen Kopfzeile und Angaben */
+/* D278: wiederkehrende Zahlungen per Suchfeld wählen */
+.wahl { display: flex; flex-direction: column; gap: 6px; }
+.wahl-liste { display: flex; flex-wrap: wrap; gap: 6px; }
+.wahl-eintrag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: var(--radius-klein); background: var(--akzent-leicht); color: var(--text); }
+.wahl-weg { border: 0; background: transparent; color: var(--text-2); font-size: 1.1rem; line-height: 1; padding: 2px 6px; cursor: pointer; border-radius: var(--radius-mini); }
+.wahl-weg:hover { background: var(--flaeche-2); color: var(--text); }
+.wahl-treffer { display: flex; flex-direction: column; border: 1px solid var(--rand); border-radius: var(--radius-klein); overflow: hidden; }
+.wahl-treffer-zeile { border: 0; border-bottom: 1px solid var(--rand); background: var(--flaeche); color: var(--text); text-align: left; padding: 8px 10px; cursor: pointer; font: inherit; }
+.wahl-treffer-zeile:last-child { border-bottom: 0; }
+.wahl-treffer-zeile:hover, .wahl-treffer-zeile:focus-visible { background: var(--flaeche-2); }
+.wahl-treffer .leer { padding: 8px 10px; margin: 0; }
 .vertrag-angabe { display: contents; }
 .vertrag-unterlagen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; }
 .vertrag-unterlagen .link-knopf { padding: 2px 0; text-align: left; }
