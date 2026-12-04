@@ -8,6 +8,7 @@
 // D276: Zinsen der Zwischenfinanzierung berechnet die App selbst (Betrag × Sollzins ÷ 12) und trägt sie je Monat
 // (am Monatsletzten, zuletzt am Zuteilungstag) als geplante Ausgaben in die Prognose ein – keine wiederkehrende Buchung mehr.
 // D277: Sondertilgungen der Zwischenfinanzierung (wiederkehrende Buchungen) senken Restschuld, Zinsen und Differenz.
+// D279: Reihenfolge der Bausteine per ▲/▼ (Feld reihenfolge, ab Datenversion 35); Belastung je Monat über alle Bausteine.
 // Reine Funktionen ohne Datenbank – mit `npm test` geprüft.
 //
 // Datensatz in der Sammlung "finanzierungen" (Datenversion 31, ab 32 mit gruppe, Entgelt und Zulage):
@@ -314,6 +315,7 @@ export function baueFinanzierung(eingabe, { finanzierungen = [], alt = null, jet
     ...bs,
     ...zf,
     notiz: (eingabe.notiz ?? '').trim(),
+    reihenfolge: alt?.reihenfolge ?? naechsteBausteinReihenfolge(finanzierungen), // D279: neue Bausteine ans Ende
     erstelltAm: alt?.erstelltAm ?? jetzt,
     geaendertAm: jetzt,
     ...(alt?.testdaten ? { testdaten: true } : {}),
@@ -658,4 +660,70 @@ export function gruppiere(finanzierungen, daten, heute) {
   }
   // Benannte Finanzierungen zuerst (alphabetisch), Bausteine ohne Finanzierung zuletzt
   return [...gruppen.values()].sort((a, b) => (a.name === '') - (b.name === '') || a.name.localeCompare(b.name, 'de'));
+}
+
+/* ======================= D279: Reihenfolge der Bausteine ======================= */
+
+const ENDE = Number.MAX_SAFE_INTEGER;
+const nachName = (a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'de', { sensitivity: 'base' });
+
+/** Vergleich nach der vom Nutzer festgelegten Reihenfolge, bei Gleichstand nach Name */
+export const nachBausteinReihenfolge = (a, b) => (a.reihenfolge ?? ENDE) - (b.reihenfolge ?? ENDE) || nachName(a, b);
+export const sortiereBausteine = (liste) => [...liste].sort(nachBausteinReihenfolge);
+export const naechsteBausteinReihenfolge = (liste) => Math.max(-1, ...liste.map((f) => f.reihenfolge ?? -1)) + 1;
+
+/**
+ * Einen Baustein innerhalb seiner Finanzierung (gruppe) um eine Stelle nach oben (-1) oder unten (+1) schieben.
+ * Liefert nur die Bausteine, deren Reihenfolge sich ändert (zum Speichern) – leer, wenn es nicht geht.
+ */
+export function verschiebeBaustein(finanzierungen, id, richtung, jetzt = new Date().toISOString()) {
+  const alle = sortiereBausteine(finanzierungen);
+  const f = alle.find((x) => x.id === id);
+  if (!f) return [];
+  const gleich = alle.filter((x) => (x.gruppe ?? '') === (f.gruppe ?? ''));
+  const nachbar = gleich[gleich.indexOf(f) + richtung];
+  if (!nachbar) return [];
+  const i = alle.indexOf(f);
+  const j = alle.indexOf(nachbar);
+  [alle[i], alle[j]] = [alle[j], alle[i]];
+  return alle.map((x, n) => ({ x, n })).filter(({ x, n }) => x.reihenfolge !== n).map(({ x, n }) => ({ ...x, reihenfolge: n, geaendertAm: jetzt }));
+}
+
+/* ======================= D279: Belastung je Monat über alle Bausteine ======================= */
+
+/**
+ * Was je Monat für jeden Baustein abgeht (Raten, Sparraten, berechnete Zinsen, Sondertilgungen, Differenz- und
+ * Restzahlungen) – vom laufenden Monat bis zur letzten Zahlung (längstens Ende 2050). Zulage und Jahresentgelt gehen
+ * nicht über deine Konten und zählen nicht.
+ * Ergebnis: { bausteine: [f] (in der Reihenfolge), monate: [{ monat, je: [cent je Baustein], gesamtCent }] }
+ */
+export function belastung(finanzierungen, daten, heute) {
+  const bausteine = sortiereBausteine(finanzierungen ?? []);
+  const dieserMonat = heute.slice(0, 7);
+  const jeBaustein = bausteine.map((f) => {
+    const m = new Map();
+    const plus = (monat, cent) => { if (cent > 0 && monat >= dieserMonat) m.set(monat, (m.get(monat) ?? 0) + cent); };
+    const plan = planFuer(f, bausteine, daten, heute);
+    if (f.art === 'bausparvertrag') {
+      for (const x of plan.spar.monate) plus(x.monat, x.sparCent);
+      for (const x of plan.darlehen?.monate ?? []) plus(x.monat, x.rateCent + x.sondertilgungCent);
+    } else if (f.art === 'zwischenfinanzierung') {
+      if (!plan.fehlt) {
+        for (const x of plan.monate) plus(x.monat, x.zinsCent + x.sondertilgungCent);
+        plus(plan.ende.slice(0, 7), plan.differenzCent);
+      }
+    } else {
+      for (const x of plan.monate) plus(x.monat, x.rateCent + x.sondertilgungCent);
+    }
+    return m;
+  });
+  const letzter = [...jeBaustein.flatMap((m) => [...m.keys()])].sort().at(-1);
+  const monate = [];
+  if (letzter) {
+    for (let monat = dieserMonat; monat <= letzter && monat <= LETZTER_MONAT; monat = plusMonate(monat, 1)) {
+      const je = jeBaustein.map((m) => m.get(monat) ?? 0);
+      monate.push({ monat, je, gesamtCent: je.reduce((x, c) => x + c, 0) });
+    }
+  }
+  return { bausteine, monate };
 }

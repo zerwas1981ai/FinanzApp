@@ -245,7 +245,7 @@ export async function ladeTestdaten() {
       entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null,
       staende: [{ datum: plusTage(`${monate[0]}-01`, -1), restschuldCent: 8500000 }],
       ratenIds: [wk.kreditrate.id], sondertilgungIds: wk.sondertilgung ? [wk.sondertilgung.id] : [],
-      notiz: 'Erfundener Testkredit', erstelltAm: jetzt, geaendertAm: jetzt, testdaten: true,
+      notiz: 'Erfundener Testkredit', reihenfolge: 0, erstelltAm: jetzt, geaendertAm: jetzt, testdaten: true,
     };
     const plan = tilgungsplan(kreditTest, { wiederkehrend: Object.values(wk), buchungen: datensaetze }, heute);
     const zweiter = plan.monate[1];
@@ -259,7 +259,7 @@ export async function ladeTestdaten() {
       entgeltCent: 2400, entgeltMonat: 1, zulageCent: 7000, zulageMonat: 5,
       staende: [{ datum: plusTage(`${monate[0]}-01`, -1), restschuldCent: 1800000 }],
       ratenIds: [wk.bausparrate.id], sondertilgungIds: [],
-      notiz: 'Erfundenes Bauspardarlehen', erstelltAm: jetzt, geaendertAm: jetzt, testdaten: true,
+      notiz: 'Erfundenes Bauspardarlehen', reihenfolge: 3, erstelltAm: jetzt, geaendertAm: jetzt, testdaten: true,
     });
   }
   // D270: Bausparvertrag in der Ansparphase und Zwischenfinanzierung bis zu seiner Zuteilung (erfunden)
@@ -271,7 +271,7 @@ export async function ladeTestdaten() {
       entgeltCent: 1200, entgeltMonat: 1, staende: [], ratenIds: wk.bausparrate3 ? [wk.bausparrate3.id] : [],
       bausparsummeCent: 5000000, bewertungszahl: 30.5, zuteilungAm: `${jahr + 4}-11-30`,
       guthabenStaende: [{ datum: plusTage(`${monate[0]}-01`, -1), guthabenCent: 800000 }], guthabenzinsProzent: 0.1, sparIds: [wk.sparrate3.id],
-      notiz: 'Erfundener Bausparvertrag',
+      notiz: 'Erfundener Bausparvertrag', reihenfolge: 2,
     };
     // D271: vorzeitige Ablösung zwei Jahre nach der Zuteilung (erfunden)
     if (wk.bausparrate3) Object.assign(bsv3, { abloesungAm: `${jahr + 6}-10-31`, kontoId: giro.id, kategorieId: kat('Wohnen', 'Rate Finanzierung') });
@@ -281,7 +281,7 @@ export async function ladeTestdaten() {
         ...leer, id: crypto.randomUUID(), art: 'zwischenfinanzierung', name: 'Zwischenfinanzierung (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 3.9,
         staende: [], ratenIds: [wk.zwischenzins.id], sondertilgungIds: wk.zwischensonder ? [wk.zwischensonder.id] : [], bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [],
         kreditId: kreditTest.id, bausparId: bsv3.id, kontoId: giro.id, kategorieId: kat('Wohnen', 'Rate Finanzierung'),
-        notiz: 'Erfundene Zwischenfinanzierung',
+        notiz: 'Erfundene Zwischenfinanzierung', reihenfolge: 1,
       });
     }
   }

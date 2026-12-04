@@ -1617,6 +1617,10 @@ body:not(.umbuchungen-sichtbar) .ub-ausblendbar { display: none; }
 .vertrag-inhalt { padding: 0 4px 12px 28px; }
 .vertrag-angaben { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0 0 8px; }
 .finanzierung .vertrag-inhalt { padding-top: 14px; } /* D275: Luft zwischen Kopfzeile und Angaben */
+/* D279: ▲/▼ in der Kopfzeile der Bausteine (auch am Handy sichtbar), Belastungstabelle */
+.finanzierung .vertrag-stand.reihenfolge-platz { display: inline-flex; }
+.finanzierung .reihenfolge-knoepfe .knopf { min-width: 28px; padding: 2px 6px; }
+.tabelle.belastung th, .tabelle.belastung td { white-space: nowrap; }
 /* D278: wiederkehrende Zahlungen per Suchfeld wählen */
 .wahl { display: flex; flex-direction: column; gap: 6px; }
 .wahl-liste { display: flex; flex-wrap: wrap; gap: 6px; }

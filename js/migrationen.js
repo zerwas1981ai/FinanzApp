@@ -23,7 +23,7 @@
 import { neueKategorie, INVESTITIONEN_UNTER, BARGELD_UNTER } from './startdaten.js';
 import { startReihenfolge } from './konten.js';
 
-export const DATENMODELL_VERSION = 34;
+export const DATENMODELL_VERSION = 35;
 
 /** Standard-Schwellen für Budgethinweise (in den Stammdaten änderbar) */
 export const STANDARD_EINSTELLUNGEN = Object.freeze({ id: 'hinweise', monate: 3, prozent: 10 });
@@ -400,6 +400,15 @@ export const MIGRATIONEN = [
     beschreibung: 'Vorzeitige Ablösung des Bauspardarlehens (D271): Tag der Ablösung; die Restzahlung erscheint berechnet in der Prognose.',
     migriere(daten) {
       for (const f of daten.finanzierungen ?? []) f.abloesungAm ??= null;
+      return daten;
+    },
+  },
+  {
+    nach: 35,
+    beschreibung: 'Reihenfolge der Finanzierungs-Bausteine (D279): wie bisher alphabetisch, danach per ▲/▼ änderbar.',
+    migriere(daten) {
+      const sortiert = [...(daten.finanzierungen ?? [])].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'de', { sensitivity: 'base' }));
+      sortiert.forEach((f, n) => { f.reihenfolge ??= n; });
       return daten;
     },
   },

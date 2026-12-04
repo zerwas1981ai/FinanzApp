@@ -6,20 +6,21 @@
 // D271: vorzeitige Ablösung des Bauspardarlehens mit Restzahlung in der Prognose.
 // D276: Zinsen der Zwischenfinanzierung berechnet die App selbst (keine wiederkehrende Buchung mehr).
 // D277: Zwischenfinanzierung mit Monatstabelle und Sondertilgungen. D278: wiederkehrende Zahlungen per Suchfeld wählen.
+// D279: Reihenfolge per ▲/▼, Umschalter „Bausteine · Belastung“ (monatliche Belastung aller Bausteine).
 
 import { h } from '../dom.js';
 import * as db from '../db.js';
 import { formatEuro, formatDatum, formatMonat, heuteIso, parseEuro, centZuEingabe } from '../format.js';
-import { dialog, frage, toast, eingabe, auswahl, datenGeaendert, kurzLang } from '../ui.js';
+import { dialog, frage, toast, eingabe, auswahl, datenGeaendert, kurzLang, bereichsWahl } from '../ui.js';
 import { annahmeTitel, betragAm } from '../prognose.js';
 import {
   ART_TEXT, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere, sparEndeVorschlag, letzteRateFehlt, alteZinszahlungen,
+  sortiereBausteine, verschiebeBaustein, belastung,
 } from '../finanzierung.js';
 import { sortiereKonten } from '../konten.js';
 
 const offen = new Set(); // aufgeklappte Kredite, solange die App offen ist
 const offeneJahre = new Set(); // aufgeklappte Jahre im Tilgungsplan ("kreditId|jahr")
-const nachName = (a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
 const monatText = (m) => formatMonat(Number(m.slice(0, 4)), Number(m.slice(5, 7)));
 // Am Handy kurz: „09/2026“
 const monatZelle = (m) => [h('span', { class: 'nur-breit' }, monatText(m)), h('span', { class: 'nur-schmal' }, `${m.slice(5, 7)}/${m.slice(0, 4)}`)];
@@ -32,7 +33,10 @@ const MONATSNAMEN = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli
  */
 export function finanzierungBereich(daten) {
   const heute = heuteIso();
-  const liste = [...(daten.finanzierungen ?? [])].sort(nachName);
+  const liste = sortiereBausteine(daten.finanzierungen ?? []); // D279: Reihenfolge des Nutzers
+  alleBausteine = liste;
+  // D279: Umschalter „Bausteine · Belastung“ – beim Betreten ist „Bausteine“ offen (D266)
+  const wahl = bereichsWahl('finanzierung-ansicht', [['bausteine', 'Bausteine'], ['belastung', 'Belastung']]);
   // D269: Klammer „Finanzierung“ – benannte Gruppen mit Gesamtsummen, Bausteine ohne Gruppe darunter
   const gruppen = gruppiere(liste, daten, heute);
   const mitNamen = gruppen.some((g) => g.name);
@@ -47,11 +51,23 @@ export function finanzierungBereich(daten) {
         h('span', { class: 'klein' }, 'Monatsrate ', h('strong', {}, formatEuro(g.rateCent)), ' · Restschuld heute ', h('strong', { class: 'betrag' }, formatEuro(g.restschuldHeuteCent)))),
       zeilen);
   };
-  return h('section', { class: 'bereich vertraege finanzierung', 'aria-labelledby': 'titel-finanzierung' },
-    h('div', { class: 'bereich-kopf' },
-      h('h2', { id: 'titel-finanzierung' }, 'Finanzierung'),
-      h('div', { class: 'knopfreihe' },
-        h('button', { type: 'button', class: 'knopf knopf-primaer', onclick: () => kreditDialog(null, daten) }, '+ Baustein'))),
+  const kopf = h('div', { class: 'bereich-kopf' },
+    h('h2', { id: 'titel-finanzierung' }, 'Finanzierung'),
+    h('div', { class: 'knopfreihe' },
+      h('button', { type: 'button', class: 'knopf knopf-primaer', onclick: () => kreditDialog(null, daten) }, '+ Baustein')));
+  let abschnitt = null;
+  const leiste = wahl.leiste(() => abschnitt.replaceWith(finanzierungBereich(daten)));
+  if (wahl.aktuell === 'belastung') {
+    abschnitt = h('section', { class: 'bereich vertraege finanzierung', 'aria-labelledby': 'titel-finanzierung' },
+      kopf, leiste,
+      h('p', { class: 'hinweis erklaerung' },
+        'Was je Monat für die Bausteine abgeht: Raten, Sparraten, berechnete Zinsen, Sondertilgungen, Differenz- und Restzahlungen – ' +
+        'vom laufenden Monat bis zur letzten Zahlung. Zulage und Jahresentgelt laufen nicht über deine Konten und zählen hier nicht.'),
+      belastungTabelle(daten, heute));
+    return abschnitt;
+  }
+  abschnitt = h('section', { class: 'bereich vertraege finanzierung', 'aria-labelledby': 'titel-finanzierung' },
+    kopf, leiste,
     h('p', { class: 'hinweis erklaerung' },
       'Tilgungsplan für deine Kredite. Ausgangspunkt ist die Restschuld laut Bank (z. B. Jahresauszug). Von dort rechnet die App ' +
       'Monat für Monat weiter: Zins = Restschuld × Sollzins ÷ 12, der Rest der Rate ist Tilgung, Sondertilgungen tilgen ganz. ' +
@@ -65,6 +81,40 @@ export function finanzierungBereich(daten) {
     liste.length === 0
       ? h('p', { class: 'leer' }, 'Noch kein Baustein. Lege mit „+ Baustein“ deinen Kredit, ein Bauspardarlehen, einen Bausparvertrag oder eine Zwischenfinanzierung an.')
       : h('div', { class: 'finanzierung-gruppen' }, gruppen.map(gruppenBlock)));
+  return abschnitt;
+}
+
+/** D279: alle Bausteine in der Reihenfolge des Nutzers (für ▲/▼) */
+let alleBausteine = [];
+
+/** D279: ▲/▼ – innerhalb der Finanzierung verschieben; der Klick klappt die Zeile nicht auf */
+function reihenfolgeKnoepfe(f) {
+  const schiebe = async (e, richtung) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const geaendert = verschiebeBaustein(alleBausteine, f.id, richtung);
+    if (!geaendert.length) return;
+    await db.speichere('finanzierungen', geaendert);
+    datenGeaendert();
+  };
+  const knopf = (richtung, zeichen, text) => h('button', {
+    type: 'button', class: 'knopf knopf-klein', disabled: verschiebeBaustein(alleBausteine, f.id, richtung).length === 0,
+    'aria-label': `${f.name} ${text}`, title: text[0].toUpperCase() + text.slice(1), onclick: (e) => schiebe(e, richtung),
+  }, zeichen);
+  return h('span', { class: 'reihenfolge-knoepfe' }, knopf(-1, '▲', 'nach oben'), knopf(1, '▼', 'nach unten'));
+}
+
+/** D279: monatliche Belastung aller Bausteine – je Monat eine Zeile, je Baustein eine Spalte, dazu „Gesamt“ */
+function belastungTabelle(daten, heute) {
+  const b = belastung(alleBausteine, daten, heute);
+  if (!b.monate.length) return h('p', { class: 'leer' }, 'Ab diesem Monat sind keine Zahlungen mehr geplant.');
+  const zelle = (cent) => h('td', {}, cent ? formatEuro(cent) : '–');
+  return h('div', { class: 'tabelle-rahmen' }, h('table', { class: 'tabelle tilgungsplan belastung' },
+    h('thead', {}, h('tr', {}, h('th', {}, 'Monat'), ...b.bausteine.map((f) => h('th', {}, f.name)), h('th', {}, 'Gesamt'))),
+    h('tbody', {}, b.monate.map((m) => h('tr', { class: 'tilgung-monat' + (m.monat === heute.slice(0, 7) ? ' jetzt' : '') },
+      h('td', {}, ...monatZelle(m.monat)),
+      ...m.je.map(zelle),
+      h('td', {}, h('strong', {}, formatEuro(m.gesamtCent))))))));
 }
 
 /** Eine aufklappbare Zeile je Darlehen */
@@ -319,7 +369,7 @@ function aufklappZeile(f, betrag, inhalt) {
     h('summary', { class: 'vertrag-kopf' },
       // D275: Kopfzeile nur mit Name und aktuellem Stand (Zinssätze, Termine und Hinweise stehen darunter bzw. unter „Bearbeiten“)
       h('span', { class: 'vertrag-name' }, h('strong', {}, f.name)),
-      h('span', { class: 'vertrag-stand' }),
+      h('span', { class: 'vertrag-stand reihenfolge-platz' }, reihenfolgeKnoepfe(f)), // D279
       h('span', { class: 'betrag annahme vertrag-kosten' }, betrag)),
     h('div', { class: 'vertrag-inhalt' }, ...inhalt));
   d.addEventListener('toggle', () => { if (d.open) offen.add(f.id); else offen.delete(f.id); });

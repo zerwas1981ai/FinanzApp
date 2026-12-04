@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   monatsZins, zahlungen, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere,
   sparplan, bausparPlan, zwischenPlan, alteZinszahlungen, abgeleiteteZahlungen, endeBis, mitNeuemBetrag, sparEndeVorschlag, letzteRateFehlt,
+  sortiereBausteine, verschiebeBaustein, belastung,
 } from '../js/finanzierung.js';
 import { termine } from '../js/termine.js';
 import { migriereDaten, DATENMODELL_VERSION } from '../js/migrationen.js';
@@ -169,14 +170,14 @@ test('Eingaben prüfen und Datensatz bauen', () => {
 });
 
 test('Migration auf Version 31 legt die Sammlung „finanzierungen“ an; 32 ergänzt gruppe, Entgelt und Zulage', () => {
-  assert.equal(DATENMODELL_VERSION, 34);
+  assert.equal(DATENMODELL_VERSION, 35);
   const { daten } = migriereDaten({ version: 30, buchungen: [] });
   assert.deepEqual(daten.finanzierungen, []);
   const { daten: d32 } = migriereDaten({ version: 31, finanzierungen: [{ id: 'f', art: 'annuitaet', name: 'K' }] });
   assert.deepEqual(d32.finanzierungen[0], {
     id: 'f', art: 'annuitaet', name: 'K', gruppe: '', entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null,
     bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [],
-    kreditId: null, bausparId: null, kontoId: null, kategorieId: null, abloesungAm: null,
+    kreditId: null, bausparId: null, kontoId: null, kategorieId: null, abloesungAm: null, reihenfolge: 0,
   });
 });
 
@@ -466,4 +467,51 @@ test('D277: Sondertilgung senkt Restschuld, Zinsen danach und die Differenz', ()
   assert.equal(zwischenPlan(z, [grossKredit, bsv3, z], daten, '2030-07-10').restschuldHeuteCent, ohne.betragCent - 1000000);
   // Speichern: Sondertilgungen bleiben erhalten
   assert.deepEqual(baueFinanzierung({ ...z, name: 'Z' }).sondertilgungIds, ['w-zsonder']);
+});
+
+/* ---------- D279: Reihenfolge und Belastung ---------- */
+
+test('D279: Reihenfolge – neue Bausteine ans Ende, Verschieben nur innerhalb der Finanzierung', () => {
+  const a = { id: 'a', name: 'A', gruppe: 'Haus', reihenfolge: 0 };
+  const b = { id: 'b', name: 'B', gruppe: 'Auto', reihenfolge: 1 };
+  const c = { id: 'c', name: 'C', gruppe: 'Haus', reihenfolge: 2 };
+  const alle = [c, b, a];
+  assert.deepEqual(sortiereBausteine(alle).map((x) => x.id), ['a', 'b', 'c']);
+  // C nach oben: tauscht mit A (gleiche Finanzierung), B bleibt dazwischen
+  const neu = verschiebeBaustein(alle, 'c', -1, 'T');
+  const nachher = sortiereBausteine(alle.map((x) => neu.find((n) => n.id === x.id) ?? x));
+  assert.deepEqual(nachher.map((x) => x.id), ['c', 'b', 'a']);
+  assert.ok(neu.every((x) => x.geaendertAm === 'T'));
+  assert.deepEqual(verschiebeBaustein(alle, 'a', -1), [], 'erster der Finanzierung');
+  assert.deepEqual(verschiebeBaustein(alle, 'b', 1), [], 'einziger in „Auto“');
+  const f = baueFinanzierung({ ...kredit, id: undefined, name: 'Neu' }, { finanzierungen: alle });
+  assert.equal(f.reihenfolge, 3);
+  assert.equal(baueFinanzierung({ ...kredit, name: 'K' }, { alt: { ...kredit, reihenfolge: 7 } }).reihenfolge, 7);
+  // Migration: bisher alphabetisch
+  const { daten } = migriereDaten({ version: 34, finanzierungen: [{ id: '2', name: 'Zwischen' }, { id: '1', name: 'Bauspar' }] });
+  assert.deepEqual(daten.finanzierungen.map((x) => [x.name, x.reihenfolge]), [['Zwischen', 1], ['Bauspar', 0]]);
+});
+
+test('D279: Belastung je Monat – alle Zahlungen je Baustein, ab dem laufenden Monat bis zur letzten', () => {
+  const alle = [{ ...grossKredit, reihenfolge: 0 }, { ...bsv3, reihenfolge: 1 }, { ...zwischen, reihenfolge: 2 }];
+  const b = belastung(alle, daten3, '2026-03-10');
+  assert.deepEqual(b.bausteine.map((f) => f.id), ['f-kredit', 'f-bsv3', 'f-zf']);
+  assert.equal(b.monate[0].monat, '2026-03');
+  const mrz = b.monate[0];
+  assert.deepEqual(mrz.je, [100000, 30000, 0]);
+  assert.equal(mrz.gesamtCent, 130000);
+  // Zwischenfinanzierung: berechnete Zinsen; im Zuteilungsmonat Zinsen + Differenz, dazu letzte Sparrate
+  const zp = zwischenPlan(zwischen, alle, daten3, '2026-03-10');
+  const aug29 = b.monate.find((m) => m.monat === '2029-08');
+  assert.equal(aug29.je[2], zp.zinsCent);
+  const nov32 = b.monate.find((m) => m.monat === '2032-11');
+  assert.equal(nov32.je[2], zp.monate.at(-1).zinsCent + Math.max(0, zp.differenzCent));
+  assert.equal(nov32.je[1], 90000);
+  // Danach nur noch das Bauspardarlehen; Ende = letzte Zahlung
+  const dez32 = b.monate.find((m) => m.monat === '2032-12');
+  assert.deepEqual([dez32.je[0], dez32.je[2]], [0, 0]);
+  assert.equal(dez32.je[1], 45000);
+  const bp = bausparPlan(bsv3, daten3, '2026-03-10');
+  assert.equal(b.monate.at(-1).monat, bp.darlehen.abbezahltMonat);
+  assert.ok(b.monate.every((m) => m.gesamtCent === m.je.reduce((x, c) => x + c, 0)));
 });

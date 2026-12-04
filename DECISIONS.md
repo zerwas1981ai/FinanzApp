@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D278 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v171
+**Stand:** D279 · Datenmodell 35 · DB-Struktur 14 · Cache finanzapp-v172
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -58,6 +58,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Zinsen der Zwischenfinanzierung berechnet die App (Betrag × Sollzins ÷ 12) und trägt sie am Monatsletzten in die Prognose ein; keine wiederkehrende Zinszahlung mehr (D276)
 - Zwischenfinanzierung: Sondertilgungen (wiederkehrende Buchungen) senken Restschuld, Zinsen und Differenz; Angaben nur Betrag, Zeitraum, Ablösung, Differenz, darunter die Monatstabelle (D277)
 - Wiederkehrende Zahlungen im Baustein-Dialog per Suchfeld wählen; gewählte stehen darüber mit × (D278)
+- Reihenfolge der Bausteine per ▲/▼ (innerhalb der Finanzierung); Umschalter „Bausteine · Belastung“ mit monatlicher Belastung aller Bausteine (D279)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3401,3 +3402,14 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   **Suchfeld**: Tippen zeigt bis zu 8 passende Ausgaben (Name, Kategorie, Betrag), ein Klick bzw. Enter wählt den ersten.
 - Gewählte Zahlungen stehen **darüber im Baustein** als Einträge mit „ד zum Entfernen; Escape leert das Suchfeld.
 - Gespeichert wird wie bisher (ratenIds, sparIds, sondertilgungIds).
+
+## D279 – Reihenfolge der Bausteine, Umschalter „Belastung“
+*Wunsch des Nutzers, 04.12.2026 (Teil des Gesamtbilds, Schritt 5)*
+- **Reihenfolge:** ▲/▼ in der Kopfzeile jedes Bausteins (auch am Handy); verschoben wird innerhalb seiner Finanzierung
+  (Klammer). Feld `reihenfolge` (Datenversion 35, Migration: bisher alphabetisch), wird mit Drive abgeglichen; neue
+  Bausteine kommen ans Ende. Der Klick auf ▲/▼ klappt die Zeile nicht auf.
+- **Umschalter „Bausteine · Belastung“** in Projekte → Finanzierung (beim Betreten „Bausteine“, D266).
+- **Belastung:** je Monat eine Zeile vom laufenden Monat bis zur letzten Zahlung (längstens 2050), je Baustein eine Spalte
+  (in der Reihenfolge) und „Gesamt“. Gezählt wird alles, was abgeht: Raten, Sparraten, berechnete Zinsen (D276),
+  Sondertilgungen, Differenz- (D270) und Restzahlungen (D271). Zulage und Jahresentgelt laufen nicht über die Konten und
+  zählen nicht. Alle Monate untereinander (ohne Jahressummen) – so gewünscht.
