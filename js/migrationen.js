@@ -23,7 +23,7 @@
 import { neueKategorie, INVESTITIONEN_UNTER, BARGELD_UNTER } from './startdaten.js';
 import { startReihenfolge } from './konten.js';
 
-export const DATENMODELL_VERSION = 30;
+export const DATENMODELL_VERSION = 31;
 
 /** Standard-Schwellen für Budgethinweise (in den Stammdaten änderbar) */
 export const STANDARD_EINSTELLUNGEN = Object.freeze({ id: 'hinweise', monate: 3, prozent: 10 });
@@ -346,6 +346,15 @@ export const MIGRATIONEN = [
         b.aufteilungId ??= null;
         b.teilNr ??= null;
       }
+      return daten;
+    },
+  },
+  {
+    nach: 31,
+    beschreibung: 'Hausfinanzierung (D265): neue Sammlung "finanzierungen" (Annuitätendarlehen mit Tilgungsplan). '
+      + 'Alte App-Versionen lesen diesen Stand nicht mehr.',
+    migriere(daten) {
+      daten.finanzierungen ??= [];
       return daten;
     },
   },

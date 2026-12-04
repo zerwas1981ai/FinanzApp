@@ -262,8 +262,26 @@ export function klappBereich({ klasse = '', titel, zusatz = null, rechts = null,
 }
 
 /**
+ * D266: Gewählter Umschalter je Tab – nur solange man im Tab bleibt. Bei jedem neuen Einstieg in einen Tab
+ * (Tab-Wechsel, App-Start) ist wieder der erste Umschalter offen; nach dem Speichern bleibt die Wahl.
+ * Ein Sprung an eine bestimmte Stelle (z. B. „Zum Vertrag“) merkt sein Ziel mit `beimEinstieg` vor.
+ */
+const wahlen = new Map();
+const vorgemerkt = new Map();
+/** Beim Betreten eines Tabs aufrufen (app.js): alle Wahlen vergessen */
+export function neuerEinstieg() { wahlen.clear(); }
+/** Gewählter Umschalter (oder undefined = der erste) */
+export function wahlVon(schluessel) {
+  if (vorgemerkt.has(schluessel)) { wahlen.set(schluessel, vorgemerkt.get(schluessel)); vorgemerkt.delete(schluessel); }
+  return wahlen.get(schluessel);
+}
+export function merkeWahl(schluessel, wert) { wahlen.set(schluessel, wert); }
+/** Ziel für den nächsten Einstieg vormerken (vor dem Wechsel des Tabs aufrufen) */
+export function beimEinstieg(schluessel, wert) { vorgemerkt.set(schluessel, wert); }
+
+/**
  * D160: Umschalter-Leiste für die Bereiche eines Tabs (wie die Konto-Wahl in der Übersicht).
- * ansichten: [[schluessel, text, zahl?]]; die Wahl merkt sich das Gerät unter `speicher`.
+ * ansichten: [[schluessel, text, zahl?]]; die Wahl gilt, solange man im Tab bleibt (D266, vorher je Gerät gemerkt).
  * rechts: optionaler Knopf am rechten Rand; info: true = Platz für ein „ⓘ“ zur Seiten-Erklärung.
  * Liefert { aktuell, leiste(beiWahl) }.
  */
@@ -292,7 +310,7 @@ export function merkeScroll(leiste, schluessel) {
 export const kurzLang = (lang, kurz) => [h('span', { class: 'nur-breit' }, lang), h('span', { class: 'nur-schmal' }, kurz)];
 
 export function bereichsWahl(speicher, ansichten, standard = ansichten[0][0]) {
-  const gemerkt = geraet.lies(speicher);
+  const gemerkt = wahlVon(speicher);
   const aktuell = ansichten.some(([k]) => k === gemerkt) ? gemerkt : standard;
   return {
     aktuell,
@@ -303,7 +321,7 @@ export function bereichsWahl(speicher, ansichten, standard = ansichten[0][0]) {
             type: 'button',
             class: 'chip',
             'aria-pressed': String(k === aktuell),
-            onclick: () => { geraet.schreib(speicher, k); beiWahl(k); },
+            onclick: () => { merkeWahl(speicher, k); beiWahl(k); },
           }, text, zahl > 0 && h('span', { class: 'chip-zahl', 'aria-hidden': 'true' }, String(zahl))))), speicher), // D171
         // leere Überschrift: daran hängt richteErklaerungenEin das „ⓘ“ der Seiten-Erklärung (D109)
         info && h('h3', { class: 'umschalter-info', 'aria-label': 'Erklärung' }),

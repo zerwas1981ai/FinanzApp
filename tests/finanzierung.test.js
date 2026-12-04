@@ -1,0 +1,139 @@
+// Tests zu D265 (Hausfinanzierung, Schritt 1: Annuitätendarlehen) – nur erfundene Testdaten
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { monatsZins, zahlungen, tilgungsplan, baueFinanzierung, parseProzent } from '../js/finanzierung.js';
+import { migriereDaten, DATENMODELL_VERSION } from '../js/migrationen.js';
+
+const rate = { id: 'w-rate', art: 'ausgabe', kontoId: 'k1', start: '2026-01-01', intervall: 'monatlich', tagRegel: 'datum', stufen: [{ ab: '2026-01-01', betragCent: 100000 }] };
+const sonder = { id: 'w-sonder', art: 'ausgabe', kontoId: 'k1', start: '2026-12-15', intervall: 'jaehrlich', tagRegel: 'datum', stufen: [{ ab: '2026-12-15', betragCent: 500000 }] };
+const kredit = {
+  id: 'f1', art: 'annuitaet', name: 'Testkredit', sollzinsProzent: 3, endeAm: '2029-06-30',
+  staende: [{ datum: '2025-12-31', restschuldCent: 10000000 }], ratenIds: ['w-rate'], sondertilgungIds: [],
+};
+
+test('Monatszins nach 30/360, auf Cent gerundet', () => {
+  assert.equal(monatsZins(10000000, 3), 25000); // 100.000 € × 3 % ÷ 12 = 250 €
+  assert.equal(monatsZins(9925000, 3), 24813); // 248,125 € → 248,13 €
+  assert.equal(monatsZins(0, 3), 0);
+});
+
+test('Tilgungsplan: Zins zuerst, Rest der Rate ist Tilgung', () => {
+  const p = tilgungsplan(kredit, { wiederkehrend: [rate], buchungen: [] }, '2026-03-10');
+  assert.equal(p.monate[0].monat, '2026-01');
+  assert.deepEqual([p.monate[0].zinsCent, p.monate[0].tilgungCent, p.monate[0].restschuldCent], [25000, 75000, 9925000]);
+  assert.deepEqual([p.monate[1].zinsCent, p.monate[1].tilgungCent], [24813, 75187]);
+  assert.equal(p.endeMonat, '2029-06');
+  assert.equal(p.monate.at(-1).monat, '2029-06');
+  assert.equal(p.monate.length, 42);
+  // Zins sinkt, Tilgung steigt
+  assert.ok(p.monate.at(-1).zinsCent < p.monate[0].zinsCent);
+  assert.ok(p.monate.at(-1).tilgungCent > p.monate[0].tilgungCent);
+  // Summe: Rate = Zins + Tilgung
+  const z = p.monate.reduce((s, m) => s + m.zinsCent, 0);
+  const t = p.monate.reduce((s, m) => s + m.tilgungCent, 0);
+  assert.equal(z + t, 42 * 100000);
+  assert.equal(p.restschuldAmEndeCent, 10000000 - t);
+  assert.equal(p.bisher.zinsCent, p.monate[0].zinsCent + p.monate[1].zinsCent);
+  assert.equal(p.restschuldJetztCent, p.monate[2].restschuldCent);
+  assert.deepEqual(p.jahre.map((j) => j.jahr), [2026, 2027, 2028, 2029]);
+  assert.equal(p.jahre[0].monate.length, 12);
+  assert.equal(p.jahre[0].restschuldCent, p.monate[11].restschuldCent);
+});
+
+test('Echte Buchungen ersetzen den Termin, auch mit anderem Betrag; Papierkorb zählt nicht', () => {
+  const buchungen = [
+    { id: 'b1', art: 'ausgabe', betragCent: 100000, datum: '2026-01-01', wiederkehrendId: 'w-rate', faelligAm: '2026-01-01' },
+    { id: 'b2', art: 'ausgabe', betragCent: 90000, datum: '2026-02-03', wiederkehrendId: 'w-rate', faelligAm: '2026-02-01' },
+    { id: 'b3', art: 'ausgabe', betragCent: 100000, datum: '2026-03-01', wiederkehrendId: 'w-rate', faelligAm: '2026-03-01', geloeschtAm: '2026-03-02' },
+  ];
+  const z = zahlungen(kredit, { wiederkehrend: [rate], buchungen }, '2025-12-31', '2026-03-31');
+  assert.deepEqual(z.liste.map((x) => [x.datum, x.cent, x.gebucht]), [
+    ['2026-01-01', 100000, true], ['2026-02-03', 90000, true], ['2026-03-01', 100000, false],
+  ]);
+});
+
+test('Aufgeteilte Buchung (D263): alle Teile zusammen sind die Rate', () => {
+  const buchungen = [
+    { id: 'b1', art: 'ausgabe', betragCent: 25000, datum: '2026-01-01', wiederkehrendId: 'w-rate', faelligAm: '2026-01-01', aufteilungId: 'a', teilNr: 0 },
+    { id: 'b2', art: 'ausgabe', betragCent: 75000, datum: '2026-01-01', wiederkehrendId: 'w-rate', faelligAm: '2026-01-01', aufteilungId: 'a', teilNr: 1 },
+  ];
+  const p = tilgungsplan(kredit, { wiederkehrend: [rate], buchungen }, '2026-03-10');
+  assert.equal(p.monate[0].rateCent, 100000);
+  assert.equal(p.monate[0].restschuldCent, 9925000);
+});
+
+test('Sondertilgung tilgt ganz und senkt den Zins danach', () => {
+  const mit = tilgungsplan({ ...kredit, sondertilgungIds: ['w-sonder'] }, { wiederkehrend: [rate, sonder], buchungen: [] }, '2026-03-10');
+  const ohne = tilgungsplan(kredit, { wiederkehrend: [rate], buchungen: [] }, '2026-03-10');
+  const dez = mit.monate.find((m) => m.monat === '2026-12');
+  assert.equal(dez.sondertilgungCent, 500000);
+  assert.equal(dez.restschuldCent, ohne.monate.find((m) => m.monat === '2026-12').restschuldCent - 500000);
+  assert.ok(mit.monate.find((m) => m.monat === '2027-01').zinsCent < ohne.monate.find((m) => m.monat === '2027-01').zinsCent);
+  assert.equal(mit.monate.filter((m) => m.sondertilgungCent > 0).length, 3); // 2026, 2027, 2028
+});
+
+test('Stand laut Bank: Abweichung zeigen und mit dem Bankwert weiterrechnen', () => {
+  const f = { ...kredit, staende: [...kredit.staende, { datum: '2026-12-31', restschuldCent: 9100000 }] };
+  const ohne = tilgungsplan(kredit, { wiederkehrend: [rate], buchungen: [] }, '2026-03-10');
+  const p = tilgungsplan(f, { wiederkehrend: [rate], buchungen: [] }, '2026-03-10');
+  const dez = p.monate.find((m) => m.monat === '2026-12');
+  const gerechnet = ohne.monate.find((m) => m.monat === '2026-12').restschuldCent;
+  assert.deepEqual(dez.bank, { restschuldCent: 9100000, abweichungCent: gerechnet - 9100000 });
+  assert.equal(dez.restschuldCent, 9100000);
+  assert.equal(p.monate.find((m) => m.monat === '2027-01').zinsCent, monatsZins(9100000, 3));
+});
+
+test('Stand mitten im Monat: Zahlungen danach im selben Monat zählen zum Folgemonat', () => {
+  const f = { ...kredit, staende: [{ datum: '2026-01-01', restschuldCent: 10000000 }] };
+  const w = { ...rate, start: '2026-01-15' };
+  const p = tilgungsplan(f, { wiederkehrend: [w], buchungen: [] }, '2026-03-10');
+  assert.equal(p.monate[0].monat, '2026-02');
+  assert.equal(p.monate[0].rateCent, 200000); // Januar-Rate (15.01.) + Februar-Rate
+});
+
+test('Abbezahlt vor Laufzeitende: letzte Rate nur noch der Rest', () => {
+  const f = { ...kredit, staende: [{ datum: '2025-12-31', restschuldCent: 250000 }] };
+  const p = tilgungsplan(f, { wiederkehrend: [rate], buchungen: [] }, '2026-03-10');
+  assert.equal(p.abbezahltMonat, '2026-03');
+  assert.equal(p.restschuldAmEndeCent, 0);
+  const letzte = p.monate.at(-1);
+  assert.equal(letzte.rateCent, letzte.zinsCent + letzte.tilgungCent);
+  assert.ok(letzte.rateCent < 100000);
+});
+
+test('Ausgeschaltete oder fehlende wiederkehrende Buchung; Zahlungen nach Laufzeitende', () => {
+  const aus = tilgungsplan(kredit, { wiederkehrend: [{ ...rate, aktiv: false }], buchungen: [] }, '2026-03-10');
+  assert.equal(aus.monate[0].rateCent, 0);
+  assert.equal(aus.monate[0].restschuldCent, 10025000); // ohne Rate wächst die Schuld um den Zins
+  const weg = tilgungsplan(kredit, { wiederkehrend: [], buchungen: [] }, '2026-03-10');
+  assert.deepEqual(weg.fehlend, ['w-rate']);
+  const p = tilgungsplan(kredit, { wiederkehrend: [rate], buchungen: [] }, '2026-03-10');
+  assert.equal(p.nachEnde, 24); // die Rate hat kein Ende – 24 Monate danach geprüft
+  assert.equal(tilgungsplan(kredit, { wiederkehrend: [{ ...rate, ende: '2029-06-30' }], buchungen: [] }, '2026-03-10').nachEnde, 0);
+});
+
+test('Eingaben prüfen und Datensatz bauen', () => {
+  const ok = { name: ' Hauskredit ', sollzinsProzent: 2.15, endeAm: '2029-06-30', staende: [{ datum: '2025-12-31', restschuldCent: 1 }], ratenIds: ['a', 'a'], sondertilgungIds: ['a', 'b'] };
+  const f = baueFinanzierung(ok, { jetzt: '2026-12-04T10:00:00.000Z' });
+  assert.equal(f.name, 'Hauskredit');
+  assert.equal(f.art, 'annuitaet');
+  assert.deepEqual(f.ratenIds, ['a']);
+  assert.deepEqual(f.sondertilgungIds, ['b']);
+  assert.throws(() => baueFinanzierung({ ...ok, name: '' }), /Namen/);
+  assert.throws(() => baueFinanzierung(ok, { finanzierungen: [{ id: 'x', name: 'hauskredit' }] }), /gibt es schon/);
+  assert.throws(() => baueFinanzierung({ ...ok, sollzinsProzent: null }), /Sollzins/);
+  assert.throws(() => baueFinanzierung({ ...ok, endeAm: '' }), /bis wann/);
+  assert.throws(() => baueFinanzierung({ ...ok, staende: [] }), /mindestens einen Stand/);
+  assert.throws(() => baueFinanzierung({ ...ok, staende: [{ datum: '2029-07-01', restschuldCent: 1 }] }), /vor dem Laufzeitende/);
+  assert.throws(() => baueFinanzierung({ ...ok, staende: [{ datum: '2025-12-01', restschuldCent: 1 }, { datum: '2025-12-31', restschuldCent: 1 }] }), /je Monat/);
+  assert.throws(() => baueFinanzierung({ ...ok, ratenIds: [] }), /Rate/);
+  assert.equal(parseProzent('2,15 %'), 2.15);
+  assert.equal(parseProzent(''), null);
+  assert.throws(() => parseProzent('zwei'), /Zahl/);
+});
+
+test('Migration auf Version 31 legt die Sammlung „finanzierungen“ an', () => {
+  assert.equal(DATENMODELL_VERSION, 31);
+  const { daten } = migriereDaten({ version: 30, buchungen: [] });
+  assert.deepEqual(daten.finanzierungen, []);
+});

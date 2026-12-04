@@ -1938,3 +1938,23 @@ li.wisch-aktiv.wisch-bereit::before { opacity: 1; }
 .teile-marke:hover, .teile-marke:focus-visible { background: var(--flaeche-2); }
 .teile-auf { list-style: none; margin: 0; padding: 2px 12px 8px 34px; font-size: .9em; }
 .teile-auf li { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; color: var(--text-2); }
+
+/* D265: Finanzierung – Tilgungsplan je Jahr, Monate per Antippen; Häkchen-Liste für Rate/Sondertilgung */
+.tilgung-jahr { cursor: pointer; font-weight: 600; }
+.tilgung-jahr:hover, .tilgung-jahr:focus-visible { background: var(--flaeche-2); outline: none; }
+.tilgung-pfeil { display: inline-block; width: 1em; color: var(--text-2); }
+.tilgung-monat td { font-size: .85rem; color: var(--text-2); }
+.tilgung-monat td:first-child { padding-left: 28px; }
+.tilgung-monat.jetzt td { color: var(--text); font-weight: 600; }
+.tilgung-monat.vergangen td { opacity: .75; }
+.tilgung-summe td { font-weight: 600; border-top: 2px solid var(--rand); }
+.haken-liste { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; padding: 2px 0; }
+.haken-liste .schalter { margin: 0; }
+.finanzierung .nur-schmal-block { display: none; margin-top: 4px; }
+@media (max-width: 767px) {
+  .tilgungsplan .spalte-rate, .tilgungsplan .spalte-sonder { display: none; }
+  .finanzierung .nur-schmal-block { display: block; }
+  .finanzierung .tabelle { font-size: .8rem; }
+  .finanzierung .tabelle th, .finanzierung .tabelle td { padding: 7px 4px; }
+  .tilgung-monat td:first-child { padding-left: 16px; }
+}

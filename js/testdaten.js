@@ -18,6 +18,7 @@ import { heuteIso } from './format.js';
 import { plusMonate, monatsende } from './prognose.js';
 import { plusMonate as plusMonateIso, plusTage } from './vertraege.js';
 import { zeitraum, gewicht } from './energie.js';
+import { tilgungsplan } from './finanzierung.js';
 
 const SAMMLUNGEN_MIT_TESTDATEN = ['konten', 'kategorien', 'buchungen', 'budgets', 'wiederkehrend', 'geplant', 'projekte', 'relevant', 'vertraege'];
 
@@ -102,6 +103,9 @@ export async function ladeTestdaten() {
   wiederkehrend('ausgleich', 'Ausgleich Kreditkarte', 'umbuchung', giro, 25000, 'monatlich', tag(monate[0], 15), { gegenkontoId: kredit.id });
   wiederkehrend('rundfunk', 'Rundfunkbeitrag', 'ausgabe', giro, 5508, 'vierteljaehrlich', tag(aktuell, 15), { kategorieId: kat('Wohnen', 'Rundfunkbeitrag') });
   wiederkehrend('kfz', 'Kfz-Versicherung', 'ausgabe', giro, 48000, 'jaehrlich', `${Number(heute.slice(0, 4)) + 1}-01-10`, { kategorieId: kat('Versicherungen', 'Kfz-Versicherung') });
+  // D265: Kreditrate und jährliche Sondertilgung (erfunden; zählen nicht gegen das Wohnen-Budget)
+  wiederkehrend('kreditrate', 'Hauskredit', 'ausgabe', giro, 60000, 'monatlich', tag(monate[0], 28), { kategorieId: kat('Wohnen', 'Rate Finanzierung'), ohneBudget: true, partner: '' });
+  wiederkehrend('sondertilgung', 'Sondertilgung Hauskredit', 'ausgabe', tagesgeld, 300000, 'jaehrlich', `${Number(heute.slice(0, 4)) + 1}-11-15`, { kategorieId: kat('Wohnen', 'Rate Finanzierung'), ohneBudget: true });
   /* ---------- Verträge (D148, erfunden) ---------- */
   // Internet: 24 Monate ab vor knapp 2 Jahren → Kündigungsfrist naht (Hinweis oben in der Übersicht)
   const jahr = Number(heute.slice(0, 4));
@@ -171,6 +175,7 @@ export async function ladeTestdaten() {
     [18, 'ausgabe', giro, 2450, 'Freizeit', 'Lieferdienste (Pizza & Co.)', ''],
     [20, 'ausgabe', giro, 7190, 'Lebensmittel', 'Supermarkt', ''],
     [27, 'ausgabe', giro, 3999, 'Lebensmittel', 'Supermarkt', ''],
+    [28, 'ausgabe', giro, 60000, 'Wohnen', 'Rate Finanzierung', 'Hauskredit', 'kreditrate'], // D265
   ];
 
   const datensaetze = [];
@@ -182,7 +187,7 @@ export async function ladeTestdaten() {
       // Supermarkt abwechselnd bei zwei erfundenen Märkten, ein Einkauf je Monat ohne Angabe
       const supermarkt = { 6: 'Supermarkt Muster', 13: 'Discounter Beispiel', 20: 'Supermarkt Muster', 27: '' };
       const partner = unter === 'Supermarkt' ? supermarkt[t] : (PARTNER[unter] ?? '');
-      const eingabe = { art, betragCent, datum, kontoId: k.id, notiz, partner, status: 'gebucht' };
+      const eingabe = { art, betragCent, datum, kontoId: k.id, notiz, partner, status: 'gebucht', ohneBudget: wkSchluessel === 'kreditrate' };
       if (art === 'umbuchung') eingabe.gegenkontoId = unter.id;
       else {
         eingabe.kategorieId = kat(haupt, unter);
@@ -218,6 +223,21 @@ export async function ladeTestdaten() {
       notiz: 'Gemeinsames Geschenk', partner: 'Buchhandlung Muster', status: 'gebucht', auslage: { fuer: 'Max Muster' } }, { konten: neueKonten }));
   }
   await db.speichere('buchungen', datensaetze.map((b) => ({ ...b, testdaten: true })));
+
+  /* ---------- Hausfinanzierung (D265, erfunden) ---------- */
+  // Startpunkt: Restschuld vor dem ersten Testmonat; nach zwei Monaten ein Stand laut Bank mit 3,12 € Abweichung
+  if (wk.kreditrate) {
+    const kreditTest = {
+      id: crypto.randomUUID(), art: 'annuitaet', name: 'Hauskredit (Test)', sollzinsProzent: 1.85, endeAm: `${jahr + 2}-06-30`,
+      staende: [{ datum: plusTage(`${monate[0]}-01`, -1), restschuldCent: 8500000 }],
+      ratenIds: [wk.kreditrate.id], sondertilgungIds: wk.sondertilgung ? [wk.sondertilgung.id] : [],
+      notiz: 'Erfundener Testkredit', erstelltAm: jetzt, geaendertAm: jetzt, testdaten: true,
+    };
+    const plan = tilgungsplan(kreditTest, { wiederkehrend: Object.values(wk), buchungen: datensaetze }, heute);
+    const zweiter = plan.monate[1];
+    if (zweiter) kreditTest.staende.push({ datum: monatsende(`${zweiter.monat}-01`), restschuldCent: zweiter.restschuldCent - 312 });
+    await db.speichere('finanzierungen', kreditTest);
+  }
 
   /* ---------- Budgets ---------- */
   const budget = (hauptName, k, betragCent) => {
@@ -361,6 +381,7 @@ export async function loescheTestdaten() {
   }
   await db.loesche('hinweise', hinweisWeg.map((x) => x.id));
   await db.loesche('zaehler', (await db.alle('zaehler')).filter((z) => z.testdaten).map((z) => z.id)); // D233
+  await db.loesche('finanzierungen', (await db.alle('finanzierungen')).filter((f) => f.testdaten).map((f) => f.id)); // D265
   await db.loesche('konten', [...kontoIds]);
   await db.loesche('kategorien', [...katIds]);
   return {

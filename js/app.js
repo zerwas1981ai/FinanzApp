@@ -2,7 +2,7 @@
 
 import { initialisiere } from './db.js';
 import { h } from './dom.js';
-import { toast, richteErklaerungenEin } from './ui.js';
+import { toast, richteErklaerungenEin, neuerEinstieg } from './ui.js';
 import { zeigeAnnahmen } from './views/annahmen.js';
 import { zeigeBuchungen } from './views/alle-buchungen.js';
 import { zeigeProjekte } from './views/projekte.js';
@@ -28,8 +28,12 @@ function aktuellerTab() {
   return TABS[name] ? name : 'uebersicht';
 }
 
+let letzterTab = null;
 async function zeigeTab({ nachOben = true } = {}) {
   const name = aktuellerTab();
+  // D266: neuer Einstieg in einen Tab → erster Umschalter (nicht beim Neuzeichnen nach dem Speichern)
+  if (name !== letzterTab) neuerEinstieg();
+  letzterTab = name;
   document.querySelectorAll('.nav a').forEach((a) => {
     if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');

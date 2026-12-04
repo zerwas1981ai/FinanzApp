@@ -42,6 +42,9 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
   Vorschläge (Abschlag bis zur Abrechnung, Abschlag fürs neue Jahr = Kosten ÷ 12, auf volle Euro aufgerundet) werden
   erst nach Klick übernommen (neue Betragsstufe bzw. geplante Einmalbuchung). Erinnerung „Zählerstände eingetragen“ als
   Punkt im Monatsabschluss, der dafür schon am Monatsletzten erscheint (D238).
+- Finanzierung (D265, Projekte → Finanzierung): Annuitätendarlehen mit Name, Sollzins (%), läuft bis, Ständen laut Bank
+  (erster = Startpunkt), verknüpften wiederkehrenden Buchungen für Rate und Sondertilgungen. Tilgungsplan je Monat (30/360),
+  Restschuld am Laufzeitende, Abweichung zu späteren Ständen laut Bank.
 - Wiederkehrende Buchung: Intervall (wöchentlich/zweiwöchentlich/monatlich/vierteljährlich/halbjährlich/jährlich, D197, D245),
   Tag im Monat (wie erster Termin, Beginn = 1. (D246), Mitte = 15., 3 Tage vor Monatsende, Monatsletzter; D245), Start, optional Ende, Wertänderungen ab Datum, feste Abweichung je
   Kalendermonat (jedes Jahr, D94), einzelne Monate überspringen oder verschieben;
@@ -70,13 +73,13 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
      gekennzeichnet (z. B. kursiv oder schraffiert).
 2. Auswertungen (bis D240 „Alle Buchungen“; Umschalter Liste · Analyse · Rückblick · Belege, D191/D240): über alle Konten filtern, sortieren, analysieren (Analyse mit „Drucken / PDF“, D237; Rückblick 6 Monate · Jahr als eigener Umschalter mit Ø der 6 Vormonate, Pfeil und Buchungen per Antippen – drucken oder als CSV, D156/D240–D243); nur gebuchte
    Buchungen bis heute (D120/D121); Filter "ohne Beleg" vorerst entfallen (D123)
-3. Projekte (Umschalter Projekte · Relevante Ausgaben · Auslagen, D153/D191/D214): Einmalausgaben (echte und geplante Buchungen) einem Projekt
+3. Projekte (Umschalter Finanzierung · Projekte · Relevante Ausgaben · Auslagen, D153/D191/D214/D265): Einmalausgaben (echte und geplante Buchungen) einem Projekt
    zuordnen, z. B. Umbau oder Urlaub; Gesamtkosten mit optionalem Rahmen.
    Projektausgaben zählen nicht gegen das Monatsbudget. (Ersetzt die
    früher geplanten Szenarien „Was wäre wenn“, siehe DECISIONS.md D51.)
 4. Annahmen (Umschalter Budgets · Wiederkehrende · Verträge · Energie · Geplante, D160/D191/D193/D233): wiederkehrende Buchungen, Budgets für die Zukunft, geplante
    Einmalbuchungen. Nur absolute Werte, KEINE Prozentsteigerungen oder
-   Inflation. Ein/Aus-Schalter je Posten, um ihn für die Prognose
+   Inflation (einzige Ausnahme: Sollzins aus dem Kreditvertrag, D265). Ein/Aus-Schalter je Posten, um ihn für die Prognose
    auszuschalten, ohne etwas zu löschen.
 5. Stammdaten (Umschalter Konten · Kategorien · Empfänger · Daten & Sicherheit · Papierkorb · Einstellungen, D180/D205/D236)
 

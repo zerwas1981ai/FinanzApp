@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D264 · Datenmodell 30 · DB-Struktur 13 · Cache finanzapp-v158
+**Stand:** D266 · Datenmodell 31 · DB-Struktur 14 · Cache finanzapp-v159
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -31,9 +31,10 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 **Aufbau der Oberfläche:**
 - Seitenüberschriften gibt es nicht mehr sichtbar; in der Übersicht steht „Übersicht“ im Kennzahlen-Kasten (D160, D164)
 - Haupt-Tab **Auswertungen** (bis D240 „Alle Buchungen“, intern weiter `buchungen`): Liste · Analyse · Rückblick · Belege (D179, D191, D240); Analyse mit „Drucken / PDF“ (D237); Rückblick wieder wie D156, jetzt als Umschalter statt Dialog (D240), mit 6 Monate · Jahr (D241, „Monat“ mit D244 ausgebaut) und Spalten untereinander (D241), Ø der 6 Vormonate mit Pfeil und Buchungen per Antippen (D242), diese drucken oder als CSV (D243)
-- Projekte: Umschalter Projekte · Relevante Ausgaben · Auslagen (D153, D161, D191, D214)
+- Projekte: Umschalter Finanzierung · Projekte · Relevante Ausgaben · Auslagen (D153, D161, D191, D214, D265)
 - Annahmen: Umschalter Budgets · Wiederkehrende · Verträge · Energie · Geplante (D160, D191, D193, D233)
 - Die Untertabs (Projekte, Annahmen, Stammdaten) bleiben beim Scrollen oben fixiert (D193)
+- Bei jedem neuen Einstieg in einen Tab ist der erste Umschalter offen (Übersicht: „Alle Konten“, Auswertungen: Liste); die Wahl gilt nur, solange man im Tab bleibt (D266)
 - Stammdaten: Umschalter Konten · Kategorien · Empfänger · Daten & Sicherheit · Papierkorb · Einstellungen (D180, D205, D236)
 - Übersicht: Monat per Wischen wechseln (D200); Wolke oben zeigt den letzten Drive-Abgleich (D202)
 - Buchungen wischen: rechts = Papierkorb, links = Kopie (D211, am Handy bestätigt); Sicherungsdatei wahlweise mit Passwort (D212)
@@ -46,12 +47,13 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Lupe versteht Betragsvergleiche „> 100“, „< 20“, „50-100“ (D261)
 - Wiederkehrende Ausgaben: Schalter „Zählt gegen Budget“ (D262)
 - Ausgaben auf mehrere Kategorien aufteilen: eine Zeile mit ✂ zum Aufklappen, intern ein Datensatz je Teil (D263)
+- Hausfinanzierung, Schritt 1: Annuitätendarlehen mit Tilgungsplan unter Projekte → Finanzierung; Sollzins aus dem Vertrag ist die einzige erlaubte Prozentzahl (D265)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
 **Datenstand:** Alte Schubladen (werden geleert): szenarien, sparziele, vorlagen.
 Sammlungen: konten, kategorien, buchungen, abstimmungen, budgets, wiederkehrend, hinweise, einstellungen, geplant,
-projekte, archive, relevant, vertraege, monatsnotizen, zaehler.
+projekte, archive, relevant, vertraege, monatsnotizen, zaehler, finanzierungen.
 
 **Code-Aufteilung (D258):** Termine/Datums-Helfer in `termine.js`, Budgets in `budgets.js` (beide über `prognose.js` weitergereicht);
 Tab Auswertungen in `alle-buchungen.js` (Liste) + `auswertung-zustand.js`, `auswertung-filter.js`, `auswertung-analyse.js`.
@@ -3208,3 +3210,41 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   `archivKostenVon` (dieselbe Rechnung steckt in `projektZahlen`), `trancheImMonat`, `suchWoerter`.
   Eine Prüfung aller Exporte ergab sonst keine ungenutzten Dateien oder Funktionen. DECISIONS.md bleibt in einem Stück,
   weil sie ohnehin nur gezielt durchsucht wird.
+
+## D265 – Hausfinanzierung, Schritt 1: Annuitätendarlehen mit Tilgungsplan
+*Wunsch des Nutzers, 04.12.2026: Hausfinanzierung in die App (nicht eigene App), die App rechnet selbst (Variante B)*
+- **Gesamtplan in 6 Schritten** (jeder weitere Schritt wird vorher mit dem Nutzer besprochen): 1 Hauptkredit mit Tilgungsplan ·
+  2 Bausparverträge in der Darlehensphase · 3 Bausparvertrag in der Ansparphase · 4 Zwischenfinanzierung, Deckungsprüfung,
+  Vorschläge · 5 Gesamtbild/Zeitleiste · 6 Zins und Tilgung in Auswertungen trennen. Bausparkonten sind keine Konten in der App,
+  Bausparraten sind Ausgaben.
+- **Ausnahme von „nur absolute Werte“:** Der **Sollzins aus dem Vertrag** darf als Prozentzahl eingegeben und gerechnet werden –
+  er ist fest vereinbart, keine Schätzung. Inflation und Prozentsteigerungen bleiben ausgeschlossen.
+- Neuer Umschalter **Projekte → Finanzierung** (an erster Stelle, vor Projekte; Wunsch des Nutzers – zuerst unter Annahmen geplant, ein eigener
+  Haupt-Tab wäre am Handy zu eng). Später sollen Kredit und Bausparverträge zu **einer** Finanzierung zusammengefasst werden
+  (Schritt 5, vorher besprechen). Neue Sammlung
+  `finanzierungen` (Datenversion 31, DB-Struktur 14), Rechnung in `js/finanzierung.js`, Ansicht in `js/views/finanzierung.js`.
+- **Startpunkt statt Vergangenheit:** Restschuld laut Bank an einem Stichtag (am besten Jahresauszug); ein Stand gilt als „nach
+  der Rate dieses Monats“, gerechnet wird ab dem Folgemonat. Weitere **Stände laut Bank** zeigen die Abweichung der Rechnung
+  und setzen sie auf den Bankwert (höchstens einer je Monat).
+- **Rechenweg (30/360):** Zins je Monat = Restschuld × Sollzins ÷ 12, auf Cent gerundet; von der Rate zuerst der Zins, der Rest
+  ist Tilgung; Sondertilgungen tilgen ganz (nach dem Zins des Monats). Ohne Zahlung wächst die Schuld um den Zins.
+  Ist die Schuld getilgt, ist die letzte Rate nur noch der Rest („abbezahlt“).
+- **Zahlungen aus verknüpften wiederkehrenden Buchungen** (Rate, optional Sondertilgungen): echte Buchungen mit ihrem Betrag
+  (aufgeteilte zusammen, D263; Papierkorb nicht), sonst die offenen Termine – nichts wird doppelt gepflegt, die Prognose bleibt
+  wie bisher von den wiederkehrenden Buchungen gesteuert. Ausgeschaltete wiederkehrende Buchungen zählen wie in der Prognose nicht.
+  Zahlungen nach dem Laufzeitende zählen im Tilgungsplan nicht; die App weist darauf hin (ohne etwas zu ändern).
+- Anzeige je Kredit: Restschuld Ende des laufenden Monats, Restschuld am Laufzeitende („muss dann abgelöst werden“),
+  Zinsen/Tilgung im laufenden Jahr, bis Laufzeitende und seit dem Startpunkt; Tilgungsplan je Jahr mit Summenzeile,
+  ein Jahr antippen zeigt die Monate; Tabelle „Abgleich mit der Bank“.
+- Testdaten: „Hauskredit (Test)“ mit Rate (zählt nicht gegen das Budget) und jährlicher Sondertilgung, dazu ein Stand laut Bank
+  mit 3,12 € Abweichung.
+
+## D266 – Immer der erste Umschalter beim Betreten eines Tabs
+*Wunsch des Nutzers, 04.12.2026: „bei jedem neuen Einstieg immer der erste Umschalter“, auch in der Übersicht*
+- Bisher merkte sich jedes Gerät den zuletzt gewählten Umschalter (D160) bzw. das Konto in der Übersicht. Jetzt gilt die Wahl
+  nur, solange man im Tab bleibt (auch nach dem Speichern, wenn der Tab neu gezeichnet wird). Wechselt man den Tab oder
+  startet die App, ist wieder der **erste Umschalter** offen: Übersicht „Alle Konten“, Auswertungen „Liste“, Projekte
+  „Finanzierung“, Annahmen „Budgets“, Stammdaten „Konten“.
+- Technik: `wahlVon`/`merkeWahl` in `ui.js` (nur im Arbeitsspeicher), `neuerEinstieg()` beim Tab-Wechsel in `app.js`.
+  Sprünge an eine bestimmte Stelle („Zum Vertrag“, Jahreswechsel-Check) merken ihr Ziel mit `beimEinstieg` vor.
+  Die alten gemerkten Werte im Gerätespeicher werden nicht mehr gelesen. Filter in den Auswertungen bleiben wie bisher erhalten.

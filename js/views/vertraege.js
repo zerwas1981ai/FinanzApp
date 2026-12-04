@@ -5,7 +5,7 @@
 import { h } from '../dom.js';
 import * as db from '../db.js';
 import { formatEuro, formatDatum, heuteIso } from '../format.js';
-import { dialog, frage, toast, eingabe, auswahl, datenGeaendert, klappBereich, geraet, katPunkt, kontoEtikett, verbinde, alsText } from '../ui.js';
+import { dialog, frage, toast, eingabe, auswahl, datenGeaendert, klappBereich, beimEinstieg, katPunkt, kontoEtikett, verbinde, alsText } from '../ui.js';
 import { farbenZuordnung } from '../farben.js';
 import {
   baueVertrag, vertragsStand, vertragsKosten, vertragsUebersicht, kostenSumme, vertraegeOhneWiederkehrend, vertragsBuchungen, endeVorschlag,
@@ -456,7 +456,7 @@ export function kuendigungsBereich(hinweise, daten) {
         }, 'Behalten'),
         h('a', {
           class: 'knopf', href: '#annahmen',
-          onclick: () => geraet.schreib('ansicht-annahmen', 'vertraege'), // D153/D191: gleich die Verträge zeigen
+          onclick: () => beimEinstieg('ansicht-annahmen', 'vertraege'), // D153/D191: gleich die Verträge zeigen (D266)
         }, 'Zum Vertrag')));
   })));
 }

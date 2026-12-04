@@ -10,7 +10,7 @@ import {
   isoMonatsanfang, naechsterMonat, vorigerMonat, istGueltigesDatum, monatLang,
 } from '../format.js';
 import { monatsuebersicht, kontostand, vorgemerktBis, wirkungCent, ausgabenVergleich } from '../rechnen.js';
-import { dialog, eingabe, hinweis, toast, geraet, datenGeaendert, klappBereich, katPunkt, kontoEtikett, merkeScroll, wischGeste, auslageMarke } from '../ui.js';
+import { dialog, eingabe, hinweis, toast, wahlVon, merkeWahl, datenGeaendert, klappBereich, katPunkt, kontoEtikett, merkeScroll, wischGeste, auslageMarke } from '../ui.js';
 import { farbenZuordnung, farbeVon } from '../farben.js';
 import { oeffneBuchungsdialog } from './buchung-dialog.js';
 import { kuendigungsBereich } from './vertraege.js';
@@ -113,8 +113,9 @@ export async function zeigeUebersicht(container) {
     // D256: die bewusst gelassene Lücke vor den Konten (D164) entfällt
   ];
 
-  const gemerkt = geraet.lies('ansicht-konto');
-  const waehle = (id) => { geraet.schreib('ansicht-konto', id); neu(); };
+  // D266: bei jedem neuen Einstieg „Alle Konten“ (erster Umschalter); die Wahl gilt, solange man in der Übersicht bleibt
+  const gemerkt = wahlVon('ansicht-konto') ?? ALLE;
+  const waehle = (id) => { merkeWahl('ansicht-konto', id); neu(); };
 
   // "Alle Konten": Gesamtstand und Zeitleiste über alle aktiven Konten
   if (gemerkt === ALLE) {

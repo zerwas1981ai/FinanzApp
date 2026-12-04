@@ -4,7 +4,7 @@
 import { h } from '../dom.js';
 import * as db from '../db.js';
 import { formatEuro, formatDatum, heuteIso } from '../format.js';
-import { herunterladen, toast, katPunkt, kontoEtikett, auslageMarke } from '../ui.js';
+import { herunterladen, toast, katPunkt, kontoEtikett, auslageMarke, wahlVon, merkeWahl } from '../ui.js';
 import { farbenZuordnung, farbeVon } from '../farben.js';
 import { rueckblickBereich } from './rueckblick.js';
 import { ungewoehnlicheBuchungen } from '../erkennung.js';
@@ -53,6 +53,7 @@ export async function zeigeBuchungen(container, { archivAnmelden = false } = {})
   const [konten, kategorien, buchungen, projekte, archive, budgets, wiederkehrende, geplant, monatsnotizen, relevant, vertraege] = await Promise.all(
     ['konten', 'kategorien', 'buchungen', 'projekte', 'archive', 'budgets', 'wiederkehrend', 'geplant', 'monatsnotizen', 'relevant', 'vertraege'].map((s) => db.alle(s)),
   );
+  zustand.modus = wahlVon('ansicht-auswertungen') ?? 'liste'; // D266: bei jedem neuen Einstieg die Liste
   const gewuenscht = sessionStorage.getItem('finanzapp-bestand');
   if (gewuenscht) {
     sessionStorage.removeItem('finanzapp-bestand');
@@ -119,7 +120,7 @@ function zeigeErgebnis(ziel, daten) {
       type: 'button',
       class: 'chip',
       'aria-pressed': String(zustand.modus === wert),
-      onclick: () => { zustand.modus = wert; zeigeErgebnis(ziel, daten); },
+      onclick: () => { zustand.modus = wert; merkeWahl('ansicht-auswertungen', wert); zeigeErgebnis(ziel, daten); },
     }, text)));
 
   // D240: Rückblick – eigener Monat/Jahr-Wähler; die Filter oben gelten hier nicht

@@ -11,14 +11,16 @@ import { oeffneBuchungsdialog } from './buchung-dialog.js';
 import { geplantDialog } from './annahmen.js';
 import { relevantBereich } from './relevant.js';
 import { auslagenBereich } from './auslagen.js';
+import { finanzierungBereich } from './finanzierung.js';
 
 const nachName = (a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
 export const ANSICHT_SCHLUESSEL = 'ansicht-projekte';
 // D191: Verträge stehen jetzt unter Annahmen, Belege unter Alle Buchungen
-const ANSICHTEN = [['projekte', 'Projekte'], ['relevant', 'Relevante Ausgaben'], ['auslagen', 'Auslagen']]; // D214
+// D265: Finanzierung (Kredite, Tilgungsplan) als erster Umschalter unter Projekte
+const ANSICHTEN = [['finanzierung', 'Finanzierung'], ['projekte', 'Projekte'], ['relevant', 'Relevante Ausgaben'], ['auslagen', 'Auslagen']]; // D214
 
 export async function zeigeProjekte(container) {
-  const namen = ['konten', 'kategorien', 'buchungen', 'geplant', 'projekte', 'archive', 'relevant', 'vertraege', 'wiederkehrend', 'budgets'];
+  const namen = ['konten', 'kategorien', 'buchungen', 'geplant', 'projekte', 'archive', 'relevant', 'vertraege', 'wiederkehrend', 'budgets', 'finanzierungen'];
   const werte = await Promise.all(namen.map((n) => db.alle(n)));
   const daten = Object.fromEntries(namen.map((n, i) => [n, werte[i]]));
   const heute = heuteIso();
@@ -27,7 +29,7 @@ export async function zeigeProjekte(container) {
   const abgeschlossen = daten.projekte.filter((p) => p.abgeschlossen).sort(nachName);
 
   // D153/D160/D191: Umschalter Projekte · Relevante Ausgaben (ohne sichtbare Seitenüberschrift)
-  const wahl = bereichsWahl(ANSICHT_SCHLUESSEL, ANSICHTEN.map(([k, text]) => [k, k === 'relevant' ? kurzLang(text, 'Relevante') : text]), 'projekte');
+  const wahl = bereichsWahl(ANSICHT_SCHLUESSEL, ANSICHTEN.map(([k, text]) => [k, k === 'relevant' ? kurzLang(text, 'Relevante') : text]));
   const ansicht = wahl.aktuell;
   const titel = h('h1', { class: 'seitentitel unsichtbar' }, 'Projekte');
   const neu = () => zeigeProjekte(container);
@@ -38,6 +40,7 @@ export async function zeigeProjekte(container) {
     wahl.leiste(neu),
     ansicht === 'relevant' ? await relevantBereich(daten)
       : ansicht === 'auslagen' ? auslagenBereich(daten)
+      : ansicht === 'finanzierung' ? finanzierungBereich(daten)
         : projekteBereich(daten, laufend, abgeschlossen, heute),
   );
 }

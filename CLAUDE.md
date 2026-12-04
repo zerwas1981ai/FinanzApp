@@ -8,7 +8,8 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 
 ## Aktueller Stand
 - Alle Grundfunktionen sind fertig und online (GitHub Pages); seitdem Verbesserungsrunden auf Wunsch.
-- Letzte Entscheidung: D264, Cache-Version in sw.js: finanzapp-v158, Datenmodell-Version 30.
+- Letzte Entscheidung: D266, Cache-Version in sw.js: finanzapp-v159, Datenmodell-Version 31.
+- Hausfinanzierung (D265) in 6 Schritten: Schritt 1 (Annuitätendarlehen) fertig; jeden weiteren Schritt vorher mit dem Nutzer besprechen.
 - Tests mit `npm test`, alle grün. `tests/wegweiser.test.js` prüft, ob diese Zeile, der Wegweiser in DECISIONS.md und sw.js zum Code passen.
 - Noch nicht am echten Handy geprüft: Monatswechsel per Wischen (D200), Zurück-Taste schließt Dialoge (D176), Tempo mit vielen Daten;
   Auslagen/Aufrunden/Ausgleich (D214–D216) noch nicht mit echten Daten und Abgleich zwischen zwei Geräten.
@@ -40,7 +41,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 - Bei Konflikten (beide Geräte geändert) MUSS die App nachfragen und darf nie still überschreiben.
 - Die App schlägt nur vor (Budgethinweise, Erkennung, Preisänderung …); geändert wird erst nach einem Klick.
 - Umbuchungen zählen in Auswertungen NIE als Einnahme oder Ausgabe; offene Auslagen und Rückzahlungen auch nicht (D214, `zaehltCent`).
-- Nur absolute Werte: keine Prozentsteigerungen, keine Inflation.
+- Nur absolute Werte: keine Prozentsteigerungen, keine Inflation. Einzige Ausnahme: Sollzins aus dem Kreditvertrag (D265).
 - Zukunftsmonate werden bei jedem Öffnen berechnet, nie gespeichert.
 - Geplante Einmalbuchungen werden bei Eingang der echten Buchung erledigt, nie doppelt gezählt.
 - Gelöschte Buchungen kommen zuerst in den Papierkorb.
@@ -55,7 +56,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 - **Rechnen** (`js/`): `rechnen.js` Kontostände, Monatsübersicht, `zaehltCent` · `prognose.js` Monatsprognose, Budgethinweise, Zeitleiste bis 2050 ·
   `termine.js` Datums-Helfer, Termine wiederkehrender Buchungen · `budgets.js` Budgets je Kategorie/Konto, Vorschlag · `jahresbudget.js` Jahresbudget-Tranchen (D90) ·
   `annahmen.js` Budgets, wiederkehrende/geplante Buchungen, Projekte bauen, Einstellungen · `auswertung.js` Filtern, Sortieren, Summen für Auswertungen ·
-  `rueckblick.js` Rückblick 6 Monate/Jahr
+  `rueckblick.js` Rückblick 6 Monate/Jahr · `finanzierung.js` Tilgungsplan Annuitätendarlehen (D265)
 - **Buchungen und Daten** (`js/`): `buchungen.js` Buchungen, Umbuchungen, Papierkorb, Aufrunden (D215), Ausgleich (D216), mehrere ändern ·
   `auslagen.js` Auslagen/Rückzahlungen (D214) · `konten.js` Kontoreihenfolge · `kategorien.js` Unterkategorien verschieben/zusammenführen ·
   `empfaenger.js` Empfänger vereinheitlichen · `relevant.js` Relevante Ausgaben · `vertraege.js` Verträge, Laufzeit, Kündigung · `energie.js` Abschlagsrechner Strom/Gas ·
@@ -70,7 +71,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
     `zeitleiste.js` · `posten-dialog.js` (Zukunftsposten ändern) · `verlauf-grafik.js` (Kontokopf) · `monatsnotiz.js`
   - Auswertungen: `alle-buchungen.js` (Liste) · `auswertung-zustand.js` · `auswertung-filter.js` · `auswertung-analyse.js` · `rueckblick.js` ·
     `auswahl-aendern.js` (mehrere ändern) · `belege.js` (Belege an Buchungen und Übersicht)
-  - Projekte: `projekte.js` · `relevant.js` · `auslagen.js`
+  - Projekte: `projekte.js` · `relevant.js` · `auslagen.js` · `finanzierung.js` (Kredite, D265)
   - Annahmen: `annahmen.js` (Budgets, Wiederkehrende, Geplante) · `vertraege.js` · `energie.js`
   - Stammdaten: `stammdaten.js` · `empfaenger.js` · `drive-bereich.js` (Drive, Export, Archiv)
   - Übergreifend: `buchung-dialog.js` (Erfassen/Bearbeiten) · `teile-anzeige.js` (aufgeteilte Buchungen, D263) · `wisch-buchung.js` ·

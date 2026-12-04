@@ -4,7 +4,7 @@
 import { h } from '../dom.js';
 import * as db from '../db.js';
 import { formatEuro, formatDatum } from '../format.js';
-import { klappBereich, toast, datenGeaendert, geraet, frage } from '../ui.js';
+import { klappBereich, toast, datenGeaendert, beimEinstieg, frage } from '../ui.js';
 import { wiederkehrendDialog } from './annahmen.js';
 import { mitWertAenderung } from '../erkennung.js';
 import { annahmeTitel } from '../prognose.js';
@@ -170,7 +170,7 @@ export function jahreswechselBereich(neuesJahr, punkte) {
     if (meldung) toast(meldung);
     datenGeaendert();
   };
-  const gehe = (tab, speicher, ansicht) => { geraet.schreib(speicher, ansicht); location.hash = `#${tab}`; };
+  const gehe = (tab, speicher, ansicht) => { beimEinstieg(speicher, ansicht); location.hash = `#${tab}`; }; // D266
   const ziele = {
     budgets: ['Zu den Budgets', () => gehe('annahmen', 'ansicht-annahmen', 'budgets')],
     vertraege: ['Zu den Verträgen', () => gehe('annahmen', 'ansicht-annahmen', 'vertraege')],
