@@ -126,20 +126,9 @@ function kreditZeile(f, p, daten, heute) {
       h('button', { type: 'button', class: 'knopf knopf-klein', onclick: () => kreditDialog(f, daten) }, 'Bearbeiten')),
   ].filter(Boolean);
 
-  // Oben rechts: Restschuld heute (D268); erst wenn abbezahlt bzw. vorbei etwas anderes
-  const rechts = p.abbezahltMonat && p.restschuldHeuteCent <= 0
-    ? h('span', { class: 'vertrag-kosten klein plus' }, `abbezahlt ${monatText(p.abbezahltMonat)}`)
-    : h('span', { class: 'betrag annahme vertrag-kosten' }, h('strong', {}, formatEuro(p.endeMonat < p.dieserMonat ? p.restschuldAmEndeCent : p.restschuldHeuteCent)));
-  const mitte = p.abbezahltMonat ? `abbezahlt ${monatText(p.abbezahltMonat)}`
-    : f.endeAm ? `bis ${formatDatum(f.endeAm)} · Rest dann ${formatEuro(p.restschuldAmEndeCent)}` : '';
-  const d = h('details', { class: 'vertrag', open: offen.has(f.id) },
-    h('summary', { class: 'vertrag-kopf' },
-      h('span', { class: 'vertrag-name' }, h('strong', {}, f.name), h('span', { class: 'klein gedaempft' }, ` · ${f.art === 'bauspardarlehen' ? 'Bauspar · ' : ''}${prozentText(f.sollzinsProzent)}`)),
-      h('span', { class: 'vertrag-stand klein gedaempft' }, h('span', { class: 'nur-breit' }, mitte)),
-      rechts),
-    h('div', { class: 'vertrag-inhalt' }, ...inhalt));
-  d.addEventListener('toggle', () => { if (d.open) offen.add(f.id); else offen.delete(f.id); });
-  return d;
+  // Oben rechts: Restschuld heute (D268); D275: immer als Betrag, abbezahlt = 0 €
+  const stand = p.abbezahltMonat && p.restschuldHeuteCent <= 0 ? 0 : p.endeMonat < p.dieserMonat ? p.restschuldAmEndeCent : p.restschuldHeuteCent;
+  return aufklappZeile(f, h('strong', {}, formatEuro(stand)), inhalt);
 }
 
 /** Tilgungsplan: eine Zeile je Jahr, per Antippen die Monate darunter */
@@ -294,12 +283,13 @@ function zahlungText(ids, daten, heute) {
 const angabeZeile = (titel, ...wert) => h('div', { class: 'vertrag-angabe' }, h('span', { class: 'klein gedaempft' }, titel), h('span', {}, ...wert));
 
 /** Aufklappbare Zeile (wie bei den Darlehen) */
-function aufklappZeile(f, untertitel, mitte, rechts, inhalt) {
+function aufklappZeile(f, betrag, inhalt) {
   const d = h('details', { class: 'vertrag', open: offen.has(f.id) },
     h('summary', { class: 'vertrag-kopf' },
-      h('span', { class: 'vertrag-name' }, h('strong', {}, f.name), h('span', { class: 'klein gedaempft' }, ` · ${untertitel}`)),
-      h('span', { class: 'vertrag-stand klein gedaempft' }, h('span', { class: 'nur-breit' }, mitte)),
-      rechts),
+      // D275: Kopfzeile nur mit Name und aktuellem Stand (Zinssätze, Termine und Hinweise stehen darunter bzw. unter „Bearbeiten“)
+      h('span', { class: 'vertrag-name' }, h('strong', {}, f.name)),
+      h('span', { class: 'vertrag-stand' }),
+      h('span', { class: 'betrag annahme vertrag-kosten' }, betrag)),
     h('div', { class: 'vertrag-inhalt' }, ...inhalt));
   d.addEventListener('toggle', () => { if (d.open) offen.add(f.id); else offen.delete(f.id); });
   return d;
@@ -344,10 +334,10 @@ function bausparZeile(f, p, daten, heute) {
       p.zugeteilt && p.darlehen && h('button', { type: 'button', class: 'knopf knopf-klein knopf-primaer', onclick: () => standDialog(f, daten, heute, p.darlehenF) }, 'Stand laut Bank …'),
       h('button', { type: 'button', class: 'knopf knopf-klein', onclick: () => kreditDialog(f, daten) }, 'Bearbeiten')),
   ].filter(Boolean);
-  const rechts = h('span', { class: 'betrag annahme vertrag-kosten' }, p.zugeteilt
+  const betrag = p.zugeteilt
     ? h('strong', {}, formatEuro(p.restschuldHeuteCent))
-    : h('strong', { class: 'plus', title: 'Guthaben heute' }, formatEuro(sp.guthabenHeuteCent)));
-  return aufklappZeile(f, `Bausparvertrag · ${prozentText(f.sollzinsProzent)}`, `Zuteilung ${formatDatum(f.zuteilungAm)} · Auszahlung ${formatEuro(p.auszahlungCent)}`, rechts, inhalt);
+    : h('strong', { class: 'plus', title: 'Guthaben heute' }, formatEuro(sp.guthabenHeuteCent));
+  return aufklappZeile(f, betrag, inhalt);
 }
 
 /** D271: Text zur vorzeitigen Ablösung (Restzahlung, Konto, Kategorie) */
@@ -435,7 +425,7 @@ function zwischenZeile(f, p, daten, heute) {
   const angabe = angabeZeile;
   const bearbeiten = h('div', { class: 'knopfreihe' }, h('button', { type: 'button', class: 'knopf knopf-klein', onclick: () => kreditDialog(f, daten) }, 'Bearbeiten'));
   if (p.fehlt) {
-    return aufklappZeile(f, 'Zwischenfinanzierung', '', h('span', { class: 'vertrag-kosten klein warn-text' }, '⚠ unvollständig'), [
+    return aufklappZeile(f, h('span', { class: 'klein warn-text' }, '⚠ unvollständig'), [
       h('p', { class: 'warn-text' }, p.fehlt === 'kredit' ? 'Der verknüpfte Kredit fehlt oder hat kein Laufzeitende.' : 'Der verknüpfte Bausparvertrag fehlt.'),
       bearbeiten]);
   }
@@ -460,8 +450,8 @@ function zwischenZeile(f, p, daten, heute) {
     p.fehlend.length > 0 && angabe('Achtung', h('span', { class: 'warn-text' }, 'Die verknüpfte Zinszahlung gibt es nicht mehr – bitte unter „Bearbeiten“ neu wählen.')),
     f.notiz && angabe('Notiz', f.notiz),
   ];
-  const rechts = h('span', { class: 'betrag annahme vertrag-kosten' }, h('strong', {}, formatEuro(p.betragCent)));
-  return aufklappZeile(f, `Zwischenfinanzierung · ${prozentText(f.sollzinsProzent)}`, `${formatDatum(p.beginn)} – ${formatDatum(p.ende)}`, rechts, [
+  // D275: aktueller Stand – vor Beginn und nach der Ablösung 0 €
+  return aufklappZeile(f, h('strong', {}, formatEuro(p.restschuldHeuteCent)), [
     h('div', { class: 'vertrag-angaben' }, ...angaben.filter(Boolean)),
     bearbeiten,
   ]);

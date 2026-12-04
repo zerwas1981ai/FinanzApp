@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D274 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v167
+**Stand:** D275 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v168
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -54,6 +54,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Kein Vorschlag „Sparrate endet mit der Zuteilung“, wenn dieselbe wiederkehrende Buchung danach als Darlehensrate weiterläuft (D272)
 - Hinweis beim Kredit, wenn im letzten Monat der Laufzeit keine Rate mehr kommt; Vorschlag „Ende der Rate“ sucht bis Ende des letzten Monats (D273)
 - Aufgeklappte Bausteine zeigen nur die Kennzahlen (Darlehen: Restschuld heute, Abbezahlt bzw. Restschuld am Laufzeitende; Bausparvertrag: Guthaben heute/bei Zuteilung, Bauspardarlehen, Ablösung, Abbezahlt) plus Hinweise und Vorschläge (D274)
+- Kopfzeile der Bausteine nur mit Name und aktuellem Stand (auch Zwischenfinanzierung, vor Beginn 0 €); Abstand nach dem Aufklappen (D275)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3360,3 +3361,11 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - **Bleiben**, weil sie nur bei Bedarf erscheinen: Vorschläge („Ende eintragen“, „Betrag anpassen“), Hinweise (D273,
   Rate läuft nach dem Ende weiter, Rate noch nicht verknüpft) und Warnungen (verknüpfte Buchung fehlt).
 - Zwischenfinanzierung unverändert.
+
+## D275 – Schlichtere Kopfzeile der Bausteine, Abstand nach dem Aufklappen
+*Wunsch des Nutzers, 04.12.2026*
+- Die Kopfzeile jedes Bausteins zeigt nur noch **Name** und **aktuellen Stand** rechts: Darlehen = Restschuld heute (abbezahlt
+  = 0 €), Bausparvertrag = Guthaben heute bzw. nach der Zuteilung Restschuld heute, **Zwischenfinanzierung = Restschuld heute**
+  (vor Beginn und nach der Ablösung 0 €; vorher stand dort immer der künftige Betrag).
+- Weggefallen: Zinssatz, Art, Laufzeit/„Rest dann“, Zuteilung/Auszahlung, Zeitraum, „abbezahlt …“ als Text.
+- Nach dem Aufklappen 14 px Abstand zwischen Kopfzeile und Angaben (nur im Bereich Finanzierung).

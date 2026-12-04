@@ -1616,6 +1616,7 @@ body:not(.umbuchungen-sichtbar) .ub-ausblendbar { display: none; }
 .vertrag-kosten { text-align: right; white-space: nowrap; }
 .vertrag-inhalt { padding: 0 4px 12px 28px; }
 .vertrag-angaben { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0 0 8px; }
+.finanzierung .vertrag-inhalt { padding-top: 14px; } /* D275: Luft zwischen Kopfzeile und Angaben */
 .vertrag-angabe { display: contents; }
 .vertrag-unterlagen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; }
 .vertrag-unterlagen .link-knopf { padding: 2px 0; text-align: left; }
