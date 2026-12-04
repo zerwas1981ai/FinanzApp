@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   monatsZins, zahlungen, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere,
-  sparplan, bausparPlan, zwischenPlan, zwischenVorschlaege, abgeleiteteZahlungen, endeBis, mitNeuemBetrag, sparEndeVorschlag, letzteRateFehlt,
+  sparplan, bausparPlan, zwischenPlan, alteZinszahlungen, abgeleiteteZahlungen, endeBis, mitNeuemBetrag, sparEndeVorschlag, letzteRateFehlt,
 } from '../js/finanzierung.js';
 import { termine } from '../js/termine.js';
 import { migriereDaten, DATENMODELL_VERSION } from '../js/migrationen.js';
@@ -312,23 +312,30 @@ test('D270: Zwischenfinanzierung – Betrag folgt der Restschuld des Kredits, nu
   assert.equal(zwischenPlan({ ...zwischen, kreditId: 'weg' }, alleF, daten3, '2026-03-10').fehlt, 'kredit');
 });
 
-test('D270: Vorschläge zur Zinszahlung – Betrag anpassen und Ende bei Zuteilung', () => {
+test('D276: Zinsen der Zwischenfinanzierung – berechnet am Monatsletzten, zuletzt am Zuteilungstag', () => {
   const p = zwischenPlan(zwischen, alleF, daten3, '2026-03-10');
-  const v = zwischenVorschlaege(zwischen, p, daten3, '2026-03-10');
-  assert.deepEqual([v.betrag.ab, v.betrag.betragCent, v.betrag.bisherCent], ['2029-07-30', p.zinsCent, 10000]);
-  assert.equal(v.ende.termin, '2032-11-30');
-  const neu = mitNeuemBetrag(zinsW, v.betrag.ab, v.betrag.betragCent);
-  const v2 = zwischenVorschlaege(zwischen, p, { wiederkehrend: [neu] }, '2026-03-10');
-  assert.equal(v2.betrag, null);
+  assert.deepEqual([p.monate[0].datum, p.monate[1].datum, p.monate.at(-1).datum], ['2029-07-31', '2029-08-31', '2032-11-30']);
+  const zinsen = abgeleiteteZahlungen(alleF, daten3, '2026-03-10').filter((g) => g.id.startsWith('f-zf#zins-'));
+  assert.equal(zinsen.length, p.monate.length);
+  assert.deepEqual([zinsen[0].id, zinsen[0].datum, zinsen[0].betragCent, zinsen[0].kontoId, zinsen[0].kategorieId, zinsen[0].art],
+    ['f-zf#zins-2029-07', '2029-07-31', p.zinsCent, 'k-tg', 'kat-rate', 'ausgabe']);
+  assert.equal(zinsen.reduce((x, g) => x + g.betragCent, 0), p.zinsenGesamtCent);
+  // Frühere wiederkehrende Zinszahlung: Hinweis „Ausschalten“, solange sie zählt
+  assert.deepEqual(alteZinszahlungen(zwischen, daten3).map((w) => w.id), ['w-zins']);
+  assert.deepEqual(alteZinszahlungen(zwischen, { wiederkehrend: [{ ...zinsW, aktiv: false }] }), []);
+  // Monatsrate der Gruppe: Zinsen aus der Rechnung, während die Zwischenfinanzierung läuft
+  const mitEnde = { ...daten3, wiederkehrend: [{ ...rate, ende: '2029-06-01' }, spar3, rate3, zinsW] };
+  const [haus] = gruppiere([{ ...grossKredit, gruppe: 'Haus' }, bsv3, zwischen], mitEnde, '2030-03-10');
+  assert.equal(haus.rateCent, 90000 + p.zinsCent, 'Sparrate (Stufe ab Kreditende) + berechnete Zinsen');
 });
 
 test('D270: Differenzzahlung erscheint automatisch als geplante Einmalbuchung (nie gespeichert)', () => {
-  const [g] = abgeleiteteZahlungen(alleF, daten3, '2026-03-10');
+  const g = abgeleiteteZahlungen(alleF, daten3, '2026-03-10').find((x) => x.id.endsWith('#differenz'));
   const p = zwischenPlan(zwischen, alleF, daten3, '2026-03-10');
   assert.equal(g.id, 'f-zf#differenz');
   assert.deepEqual([g.art, g.kontoId, g.kategorieId, g.datum, g.betragCent], ['ausgabe', 'k-tg', 'kat-rate', '2032-11-30', p.differenzCent]);
   // Bausparsumme reicht → keine Differenzzahlung
-  assert.deepEqual(abgeleiteteZahlungen([grossKredit, { ...bsv3, bausparsummeCent: 99999999 }, zwischen], daten3, '2026-03-10'), []);
+  assert.equal(abgeleiteteZahlungen([grossKredit, { ...bsv3, bausparsummeCent: 99999999 }, zwischen], daten3, '2026-03-10').some((x) => x.id.endsWith('#differenz')), false);
 });
 
 test('D270: Klammer „Haus“ mit Bausparvertrag und Zwischenfinanzierung', () => {
@@ -348,7 +355,7 @@ test('D270: Bausparvertrag und Zwischenfinanzierung prüfen', () => {
   const z = baueFinanzierung({ ...zwischen, name: 'Z' });
   assert.deepEqual([z.kreditId, z.bausparId, z.kontoId, z.kategorieId, z.staende], ['f-kredit', 'f-bsv3', 'k-tg', 'kat-rate', []]);
   assert.throws(() => baueFinanzierung({ ...zwischen, name: 'Z', kontoId: '' }), /Konto/);
-  assert.throws(() => baueFinanzierung({ ...zwischen, name: 'Z', ratenIds: [] }), /Zinsen/);
+  assert.ok(baueFinanzierung({ ...zwischen, name: 'Z', ratenIds: [] }), 'D276: keine wiederkehrende Zinszahlung nötig');
 });
 
 /* ---------- D271: vorzeitige Ablösung des Bauspardarlehens ---------- */

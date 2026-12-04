@@ -113,6 +113,7 @@ export async function ladeTestdaten() {
   if (wk.sparrate3) wk.sparrate3.stufen.push({ ab: `${jahrJetzt + 2}-07-15`, betragCent: 60000 });
   // D271: Rate des Bauspardarlehens ab der Zuteilung (erfunden)
   wiederkehrend('bausparrate3', 'Bauspardarlehen 3', 'ausgabe', giro, 30000, 'monatlich', `${jahrJetzt + 4}-12-15`, { kategorieId: kat('Wohnen', 'Bausparvertrag'), ohneBudget: true });
+  // D276: Zinsen rechnet die App selbst – die alte wiederkehrende Zinszahlung bleibt, um den Hinweis „Ausschalten“ zu zeigen
   wiederkehrend('zwischenzins', 'Zinsen Zwischenfinanzierung', 'ausgabe', giro, 20000, 'monatlich', `${jahrJetzt + 2}-07-30`, { kategorieId: kat('Wohnen', 'Rate Finanzierung'), ohneBudget: true, partner: '' });
   /* ---------- Verträge (D148, erfunden) ---------- */
   // Internet: 24 Monate ab vor knapp 2 Jahren → Kündigungsfrist naht (Hinweis oben in der Übersicht)

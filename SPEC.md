@@ -48,7 +48,7 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
   (30/360), Restschuld heute tagesgenau (D268), am Laufzeitende bzw. „abbezahlt“, Abweichung zu späteren Ständen laut Bank.
   D270: Bausparvertrag (Bausparsumme, Bewertungszahl, Zuteilung, Guthaben-Stände, Guthabenzins, Sparrate; Ansparplan bis zur
   Zuteilung, danach Bauspardarlehen) und Zwischenfinanzierung (Kredit, Bausparvertrag, Konto, Kategorie, Zinszahlung; Betrag =
-  Restschuld des Kredits am Laufzeitende, nur Zinsen; fehlender Betrag bei der Ablösung als berechnete geplante Ausgabe).
+  Restschuld des Kredits am Laufzeitende, nur Zinsen – von der App berechnet und am Monatsletzten in der Prognose, D276; fehlender Betrag bei der Ablösung als berechnete geplante Ausgabe).
   D271: Bausparvertrag optional mit „ablösen am“ (nach der Zuteilung) samt Konto und Kategorie; die Restschuld nach der Rate des
   Monats erscheint als berechnete geplante Ausgabe, die Rate endet per Vorschlag.
 - Wiederkehrende Buchung: Intervall (wöchentlich/zweiwöchentlich/monatlich/vierteljährlich/halbjährlich/jährlich, D197, D245),

@@ -4,6 +4,7 @@
 // D269 (Schritt 2): Bauspardarlehen, Klammer „Finanzierung“ (z. B. „Haus“) mit Gesamtsummen, Vorschlag „Ende der Rate“.
 // D270 (Schritt 3+4): Bausparvertrag (Ansparen → Darlehen) und Zwischenfinanzierung mit Differenzzahlung.
 // D271: vorzeitige Ablösung des Bauspardarlehens mit Restzahlung in der Prognose.
+// D276: Zinsen der Zwischenfinanzierung berechnet die App selbst (keine wiederkehrende Buchung mehr).
 
 import { h } from '../dom.js';
 import * as db from '../db.js';
@@ -11,7 +12,7 @@ import { formatEuro, formatDatum, formatMonat, heuteIso, parseEuro, centZuEingab
 import { dialog, frage, toast, eingabe, auswahl, datenGeaendert, kurzLang } from '../ui.js';
 import { annahmeTitel, betragAm } from '../prognose.js';
 import {
-  ART_TEXT, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere, sparEndeVorschlag, letzteRateFehlt, zwischenVorschlaege, mitNeuemBetrag,
+  ART_TEXT, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere, sparEndeVorschlag, letzteRateFehlt, alteZinszahlungen,
 } from '../finanzierung.js';
 import { sortiereKonten } from '../konten.js';
 
@@ -306,8 +307,7 @@ function bausparZeile(f, p, daten, heute) {
     // D274: nur Guthaben, Bauspardarlehen, Ablösung, Abbezahlt; Vertragsdaten stehen unter „Bearbeiten“, Hinweise nur bei Bedarf
     !zahlungText(f.sparIds, daten, heute) && angabe('Achtung', h('span', { class: 'warn-text' }, '⚠ Die wiederkehrende Buchung mit der Sparrate fehlt – bitte unter „Bearbeiten“ wählen.')),
     !p.zugeteilt && angabe(`Guthaben heute (${formatDatum(heute)})`, h('strong', {}, formatEuro(sp.guthabenHeuteCent))),
-    angabe('Guthaben bei Zuteilung', h('strong', {}, formatEuro(sp.guthabenBeiZuteilungCent)),
-      h('span', { class: 'klein gedaempft' }, ` · gespart ${formatEuro(sp.gespartCent)} · Zinsen ${formatEuro(sp.zinsenCent)}` + (sp.entgelteCent ? ` · Entgelte −${formatEuro(sp.entgelteCent)}` : ''))),
+    angabe('Guthaben bei Zuteilung', h('strong', {}, formatEuro(sp.guthabenBeiZuteilungCent))), // D276: ohne Zusatz
     angabe('Bauspardarlehen', h('strong', {}, formatEuro(p.darlehenCent)), ` ab ${formatDatum(f.zuteilungAm)}`),
     !p.darlehen && angabe('Hinweis', h('span', { class: 'warn-text' }, 'Rate des Bauspardarlehens noch nicht verknüpft – lege sie als wiederkehrende Buchung ab der Zuteilung an und wähle sie unter „Bearbeiten“.')),
     f.abloesungAm && angabe('Ablösung', abloesungText(f, p, daten)), // D271
@@ -429,25 +429,25 @@ function zwischenZeile(f, p, daten, heute) {
       h('p', { class: 'warn-text' }, p.fehlt === 'kredit' ? 'Der verknüpfte Kredit fehlt oder hat kein Laufzeitende.' : 'Der verknüpfte Bausparvertrag fehlt.'),
       bearbeiten]);
   }
-  const v = zwischenVorschlaege(f, p, daten, heute);
+  const alte = alteZinszahlungen(f, daten); // D276
   const konto = (daten.konten ?? []).find((k) => k.id === f.kontoId);
   const kat = (daten.kategorien ?? []).find((k) => k.id === f.kategorieId);
   const angaben = [
     angabe('Art', `Zwischenfinanzierung · Sollzins ${prozentText(f.sollzinsProzent)} · nur Zinsen`),
     angabe('Betrag', h('strong', {}, formatEuro(p.betragCent)), ` = Restschuld „${p.kredit.name}“ am ${formatDatum(p.beginn)} (passt sich automatisch an)`),
     angabe('Zeitraum', `${formatDatum(p.beginn)} bis zur Zuteilung „${p.bauspar.name}“ am ${formatDatum(p.ende)} (${p.monate.length} Monate)`),
-    angabe('Zinsen', h('strong', {}, `${formatEuro(p.zinsCent)} / Monat`), ` · gesamt ${formatEuro(p.zinsenGesamtCent)}`),
-    angabe('Zinszahlung', zahlungText(f.ratenIds, daten, heute) || h('span', { class: 'warn-text' }, '⚠ wiederkehrende Buchung fehlt')),
+    // D276: Zinsen = Betrag × Sollzins ÷ 12, am Monatsletzten (zuletzt am Zuteilungstag) automatisch in der Prognose
+    angabe('Zinsen', h('strong', {}, `${formatEuro(p.zinsCent)} / Monat`), ` · gesamt ${formatEuro(p.zinsenGesamtCent)} – am Monatsletzten von `
+      + `${konto?.name ?? '?'} als „${kat?.name ?? '?'}“. Steht automatisch in der Prognose.`),
     angabe('Ablösung', `Auszahlung „${p.bauspar.name}“ ${formatEuro(p.auszahlungCent)} (Guthaben + Bauspardarlehen)`),
     p.differenzCent > 0
       ? angabe('Differenz', h('strong', { class: 'negativ' }, formatEuro(p.differenzCent)),
         ` zahlst du am ${formatDatum(p.ende)} dazu – von ${konto?.name ?? '?'} als „${kat?.name ?? '?'}“. Steht automatisch in der Prognose.`)
       : angabe('Differenz', h('span', { class: 'plus' }, p.differenzCent < 0 ? `Überschuss ${formatEuro(-p.differenzCent)} – die Auszahlung ist höher als die Zwischenfinanzierung.` : 'passt genau')),
-    v.betrag && angabe('Vorschlag', h('span', {}, `Die Zinszahlung ist mit ${formatEuro(v.betrag.bisherCent)} eingetragen, gerechnet sind ${formatEuro(v.betrag.betragCent)} ab ${formatDatum(v.betrag.ab)}. `,
-      vorschlagKnopf('Betrag anpassen', () => mitNeuemBetrag(v.betrag.w, v.betrag.ab, v.betrag.betragCent), 'Betrag der Zinszahlung angepasst'))),
-    v.ende && angabe('Vorschlag', h('span', {}, `Die Zinszahlung endet mit der Zuteilung – letzte Zahlung am ${formatDatum(v.ende.datum)}. `,
-      vorschlagKnopf('Ende eintragen', () => mitEndeDerRate(v.ende), 'Ende der Zinszahlung eingetragen'))),
-    p.fehlend.length > 0 && angabe('Achtung', h('span', { class: 'warn-text' }, 'Die verknüpfte Zinszahlung gibt es nicht mehr – bitte unter „Bearbeiten“ neu wählen.')),
+    // D276: frühere wiederkehrende Zinszahlung zählt sonst doppelt – ausschalten erst nach Klick
+    ...alte.map((w) => angabe('Vorschlag', h('span', { class: 'warn-text' },
+      `Die wiederkehrende Buchung „${annahmeTitel(w, daten.kategorien)}“ zählt die Zinsen doppelt – die App rechnet sie jetzt selbst. `),
+    vorschlagKnopf('Ausschalten', () => ({ ...w, aktiv: false, geaendertAm: new Date().toISOString() }), 'Wiederkehrende Zinszahlung ausgeschaltet'))),
     f.notiz && angabe('Notiz', f.notiz),
   ];
   // D275: aktueller Stand – vor Beginn und nach der Ablösung 0 €
@@ -500,7 +500,7 @@ function kreditDialog(f, daten) {
   const kreditWahl = auswahl({ label: 'Löst die Restschuld ab von', optionen: [{ wert: '', text: 'Bitte wählen' }, ...kredite.map((x) => ({ wert: x.id, text: `${x.name} (bis ${formatDatum(x.endeAm)})` }))], wert: f?.kreditId ?? kredite[0]?.id ?? '' });
   const bausparWahl = auswahl({ label: 'Wird abgelöst durch', optionen: [{ wert: '', text: 'Bitte wählen' }, ...bausparVertraege.map((x) => ({ wert: x.id, text: `${x.name} (Zuteilung ${formatDatum(x.zuteilungAm)})` }))], wert: f?.bausparId ?? bausparVertraege[0]?.id ?? '' });
   const konten = sortiereKonten((daten.konten ?? []).filter((k) => !k.archiviert));
-  const kontoWahl = auswahl({ label: 'Differenzzahlung von Konto', optionen: [{ wert: '', text: 'Bitte wählen' }, ...konten.map((k) => ({ wert: k.id, text: k.name }))], wert: f?.kontoId ?? '' });
+  const kontoWahl = auswahl({ label: 'Zinsen und Differenz von Konto', optionen: [{ wert: '', text: 'Bitte wählen' }, ...konten.map((k) => ({ wert: k.id, text: k.name }))], wert: f?.kontoId ?? '' });
   const katName = new Map((daten.kategorien ?? []).map((k) => [k.id, k]));
   const ausgabeKats = (daten.kategorien ?? []).filter((k) => k.elternId && katName.get(k.elternId)?.art === 'ausgabe' && !k.archiviert)
     .sort((a, b) => `${katName.get(a.elternId).name} ${a.name}`.localeCompare(`${katName.get(b.elternId).name} ${b.name}`, 'de'));
@@ -508,7 +508,7 @@ function kreditDialog(f, daten) {
   const katWahl = auswahl({ label: 'als Kategorie', optionen: [{ wert: '', text: 'Bitte wählen' }, ...ausgabeKats.map((k) => ({ wert: k.id, text: `${katName.get(k.elternId).name} › ${k.name}` }))], wert: f?.kategorieId ?? vorgabeKat });
   const zahlungFeld = h('div', {}, h('div', { class: 'feld-paar' }, kontoWahl.feld, katWahl.feld)); // Differenz- bzw. Restzahlung (D270, D271)
   const zwischenFeld = h('div', {}, h('div', { class: 'feld-paar' }, kreditWahl.feld, bausparWahl.feld),
-    h('small', { class: 'feld-hilfe' }, 'Betrag = Restschuld des Kredits am Laufzeitende (automatisch). Reicht die Auszahlung des Bausparvertrags nicht, erscheint die Differenz als Ausgabe in der Prognose.'));
+    h('small', { class: 'feld-hilfe' }, 'Betrag = Restschuld des Kredits am Laufzeitende (automatisch). Die Zinsen (Betrag × Sollzins ÷ 12) stehen am Monatsletzten in der Prognose. Reicht die Auszahlung des Bausparvertrags nicht, erscheint die Differenz als Ausgabe.'));
 
   const raten = zahlungsWahl('Rate (wiederkehrende Buchung)', 'Die monatliche Rate aus Zins und Tilgung.', daten, f?.ratenIds ?? []);
   const sonder = zahlungsWahl('Sondertilgungen (optional)', 'Wiederkehrende Buchungen, die ganz in die Tilgung gehen.', daten, f?.sondertilgungIds ?? []);
@@ -529,8 +529,9 @@ function kreditDialog(f, daten) {
     bausparFeld.hidden = a !== 'bausparvertrag';
     zwischenFeld.hidden = a !== 'zwischenfinanzierung';
     zahlungFeld.hidden = !(a === 'zwischenfinanzierung' || (a === 'bausparvertrag' && abloesung.input.value));
-    setzeText(kontoWahl.feld, a === 'zwischenfinanzierung' ? 'Differenzzahlung von Konto' : 'Restzahlung von Konto');
+    setzeText(kontoWahl.feld, a === 'zwischenfinanzierung' ? 'Zinsen und Differenz von Konto' : 'Restzahlung von Konto');
     sonder.feld.hidden = a === 'zwischenfinanzierung';
+    raten.feld.hidden = a === 'zwischenfinanzierung'; // D276: Zinsen rechnet die App selbst
     setzeText(ende.feld, a === 'bauspardarlehen' ? 'Läuft bis (optional)' : 'Läuft bis', a === 'bauspardarlehen' ? 'Leer lassen: läuft, bis es abbezahlt ist.' : 'Ende der Laufzeit bzw. der Zinsbindung.');
     setzeText(zins.feld, a === 'bausparvertrag' ? 'Sollzins des Bauspardarlehens in %' : 'Sollzins in % (gebunden)');
     setzeText(raten.feld,
@@ -572,7 +573,7 @@ function kreditDialog(f, daten) {
         name: name.input.value,
         gruppe: gruppe.input.value,
         sollzinsProzent: parseProzent(zins.input.value),
-        ratenIds: raten.ids(),
+        ratenIds: a === 'zwischenfinanzierung' ? (f?.ratenIds ?? []) : raten.ids(), // D276: frühere Zinszahlung nur für den Hinweis
         sondertilgungIds: a === 'zwischenfinanzierung' ? [] : sonder.ids(),
         entgeltCent: parseEuro(entgelt.input.value || '0', 'Jahresentgelt'),
         entgeltMonat: Number(entgeltMonat.select.value),

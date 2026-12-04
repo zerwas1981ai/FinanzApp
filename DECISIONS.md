@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D275 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v168
+**Stand:** D276 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v169
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -55,6 +55,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Hinweis beim Kredit, wenn im letzten Monat der Laufzeit keine Rate mehr kommt; Vorschlag „Ende der Rate“ sucht bis Ende des letzten Monats (D273)
 - Aufgeklappte Bausteine zeigen nur die Kennzahlen (Darlehen: Restschuld heute, Abbezahlt bzw. Restschuld am Laufzeitende; Bausparvertrag: Guthaben heute/bei Zuteilung, Bauspardarlehen, Ablösung, Abbezahlt) plus Hinweise und Vorschläge (D274)
 - Kopfzeile der Bausteine nur mit Name und aktuellem Stand (auch Zwischenfinanzierung, vor Beginn 0 €); Abstand nach dem Aufklappen (D275)
+- Zinsen der Zwischenfinanzierung berechnet die App (Betrag × Sollzins ÷ 12) und trägt sie am Monatsletzten in die Prognose ein; keine wiederkehrende Zinszahlung mehr (D276)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3369,3 +3370,16 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   (vor Beginn und nach der Ablösung 0 €; vorher stand dort immer der künftige Betrag).
 - Weggefallen: Zinssatz, Art, Laufzeit/„Rest dann“, Zuteilung/Auszahlung, Zeitraum, „abbezahlt …“ als Text.
 - Nach dem Aufklappen 14 px Abstand zwischen Kopfzeile und Angaben (nur im Bereich Finanzierung).
+
+## D276 – Zinsen der Zwischenfinanzierung aus der Rechnung statt aus einer wiederkehrenden Buchung
+*Wunsch des Nutzers, 04.12.2026: der Zins ergibt sich aus dem übernommenen Kreditbetrag und dem Zinssatz*
+- Die App rechnet die Zinsen selbst: **Betrag (Restschuld des Kredits am Laufzeitende) × Sollzins ÷ 12** je Monat, ab dem
+  Monat nach dem Kreditende bis zum Zuteilungsmonat. Ändert sich die Restschuld, ändern sich die Zinsen mit.
+- In der Prognose stehen sie als berechnete geplante Ausgaben (wie D270, nie gespeichert, id `…#zins-JJJJ-MM`) **am
+  Monatsletzten**, die letzte am Zuteilungstag – vom Konto und mit der Kategorie der Differenzzahlung. Gebucht werden sie
+  wie andere geplante Einmalbuchungen („Noch erwartet“ → Buchen), dann sind sie erledigt.
+- Die Monatsrate der Klammer „Haus“ zählt die berechneten Zinsen, solange die Zwischenfinanzierung läuft.
+- Eine früher verknüpfte wiederkehrende Zinszahlung würde doppelt zählen: Die App zeigt einen Vorschlag mit Knopf
+  **„Ausschalten“** (erst nach dem Klick). Im Dialog gibt es keine Auswahl „Zinszahlung“ mehr; die Vorschläge
+  „Betrag anpassen“/„Ende eintragen“ zur Zinszahlung (D270) entfallen.
+- Beim Bausparvertrag steht hinter „Guthaben bei Zuteilung“ kein Zusatz mehr (gespart, Zinsen, Entgelte).

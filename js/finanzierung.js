@@ -5,6 +5,8 @@
 // am Laufzeitende, nur Zinsen, Ende = Zuteilung), automatische Differenzzahlung bei der Ablösung (in der Prognose berechnet).
 // D271: Vorzeitige Ablösung des Bauspardarlehens an einem Tag – Restschuld als berechnete Einmalzahlung in der Prognose.
 // D273: Hinweis, wenn im letzten Monat der Laufzeit keine Rate mehr kommt; Vorschlag „Ende“ sucht bis Monatsende.
+// D276: Zinsen der Zwischenfinanzierung berechnet die App selbst (Betrag × Sollzins ÷ 12) und trägt sie je Monat
+// (am Monatsletzten, zuletzt am Zuteilungstag) als geplante Ausgaben in die Prognose ein – keine wiederkehrende Buchung mehr.
 // Reine Funktionen ohne Datenbank – mit `npm test` geprüft.
 //
 // Datensatz in der Sammlung "finanzierungen" (Datenversion 31, ab 32 mit gruppe, Entgelt und Zulage):
@@ -22,7 +24,8 @@
 //     ab Datenversion 34 (D271): abloesungAm (null | Tag der vorzeitigen Ablösung, nach der Rate des Monats) mit
 //     kontoId + kategorieId für die Restzahlung.
 //   art 'zwischenfinanzierung': kreditId (Restschuld dieses Kredits am Laufzeitende = Betrag), bausparId (löst ab bei Zuteilung),
-//     sollzinsProzent, ratenIds (Zinszahlung), kontoId + kategorieId (für die Differenzzahlung).
+//     sollzinsProzent, kontoId + kategorieId (für Zinsen und Differenzzahlung, D276); ratenIds = frühere wiederkehrende
+//     Zinszahlung (nur noch für den Hinweis „Ausschalten“, D276).
 //   staende: [{ datum, restschuldCent }] (Restschuld laut Bank, z. B. Jahresauszug; der erste ist der Startpunkt,
 //            jeder weitere setzt die Rechnung auf den Bankwert und zeigt die Abweichung),
 //   ratenIds: [wiederkehrendId] (die Rate), sondertilgungIds: [wiederkehrendId] (Sondertilgungen, ganz Tilgung),
@@ -255,7 +258,6 @@ export function baueFinanzierung(eingabe, { finanzierungen = [], alt = null, jet
   if (endeAm && staende[0].datum.slice(0, 7) >= endeAm.slice(0, 7)) throw new Error('Der erste Stand muss vor dem Laufzeitende liegen.');
   const ratenIds = [...new Set(eingabe.ratenIds ?? [])];
   if (['annuitaet', 'bauspardarlehen'].includes(art) && !ratenIds.length) throw new Error('Bitte die wiederkehrende Buchung mit der Rate wählen.');
-  if (art === 'zwischenfinanzierung' && !ratenIds.length) throw new Error('Bitte die wiederkehrende Buchung mit den Zinsen wählen.');
   const sondertilgungIds = art === 'zwischenfinanzierung' ? [] : [...new Set(eingabe.sondertilgungIds ?? [])].filter((id) => !ratenIds.includes(id));
 
   // D270: Bausparvertrag
@@ -288,8 +290,8 @@ export function baueFinanzierung(eingabe, { finanzierungen = [], alt = null, jet
   if (art === 'zwischenfinanzierung') {
     if (!eingabe.kreditId) throw new Error('Bitte den Kredit wählen, dessen Restschuld abgelöst wird.');
     if (!eingabe.bausparId) throw new Error('Bitte den Bausparvertrag wählen, der die Zwischenfinanzierung ablöst.');
-    if (!eingabe.kontoId) throw new Error('Bitte das Konto für die Differenzzahlung wählen.');
-    if (!eingabe.kategorieId) throw new Error('Bitte die Kategorie für die Differenzzahlung wählen.');
+    if (!eingabe.kontoId) throw new Error('Bitte das Konto für Zinsen und Differenzzahlung wählen.');
+    if (!eingabe.kategorieId) throw new Error('Bitte die Kategorie für Zinsen und Differenzzahlung wählen.');
     Object.assign(zf, { kreditId: eingabe.kreditId, bausparId: eingabe.bausparId, kontoId: eingabe.kontoId, kategorieId: eingabe.kategorieId });
   }
   if (bs.abloesungAm) Object.assign(zf, { kontoId: eingabe.kontoId, kategorieId: eingabe.kategorieId }); // D271
@@ -505,8 +507,9 @@ export function bausparPlan(b, daten, heute) {
  * Betrag = Restschuld des verknüpften Kredits an seinem Laufzeitende (ändert sich automatisch mit dem Kredit);
  * nur Zinsen (Restschuld × Sollzins ÷ 12 je Monat) bis zur Zuteilung des verknüpften Bausparvertrags. Dort wird sie mit
  * der Auszahlung (Guthaben + Bauspardarlehen) abgelöst; was fehlt, ist die Differenzzahlung.
- * Ergebnis: { fehlt ('kredit'|'bauspar'|null), betragCent, beginn, ende, zinsCent (je Monat), monate: [{ monat, zinsCent,
- *   gezahltCent, restschuldCent, vergangen }], zinsenGesamtCent, auszahlungCent, differenzCent (> 0 = zahlst du dazu,
+ * D276: Die Zinsen zahlt man am Monatsletzten (zuletzt am Zuteilungstag); die App trägt sie selbst in die Prognose ein.
+ * Ergebnis: { fehlt ('kredit'|'bauspar'|null), betragCent, beginn, ende, zinsCent (je Monat), monate: [{ monat, datum,
+ *   zinsCent, restschuldCent, vergangen }], zinsenGesamtCent, auszahlungCent, differenzCent (> 0 = zahlst du dazu,
  *   < 0 = Überschuss), restschuldHeuteCent, aktiv (heute zwischen Beginn und Ende) }
  */
 export function zwischenPlan(z, alle, daten, heute) {
@@ -517,12 +520,10 @@ export function zwischenPlan(z, alle, daten, heute) {
   const beginn = kredit.endeAm;
   const ende = bauspar.zuteilungAm;
   const zinsCent = monatsZins(betragCent, z.sollzinsProzent);
-  const { liste, fehlend } = zahlungen(z, daten, beginn, ende);
-  const jeMonat = new Map();
-  for (const x of liste) jeMonat.set(x.datum.slice(0, 7), (jeMonat.get(x.datum.slice(0, 7)) ?? 0) + x.cent);
   const monate = [];
   for (let monat = plusMonate(beginn.slice(0, 7), 1); monat <= ende.slice(0, 7); monat = plusMonate(monat, 1)) {
-    monate.push({ monat, zinsCent, gezahltCent: jeMonat.get(monat) ?? 0, restschuldCent: betragCent, vergangen: monatsende(`${monat}-01`) < heute });
+    const datum = monat === ende.slice(0, 7) ? ende : monatsende(`${monat}-01`);
+    monate.push({ monat, datum, zinsCent, restschuldCent: betragCent, vergangen: datum <= heute });
   }
   const auszahlungCent = bausparPlan(bauspar, daten, heute).auszahlungCent;
   return {
@@ -539,28 +540,21 @@ export function zwischenPlan(z, alle, daten, heute) {
     differenzCent: betragCent - auszahlungCent,
     restschuldHeuteCent: heute > beginn && heute < ende ? betragCent : 0,
     aktiv: heute > beginn && heute < ende,
-    fehlend,
   };
 }
 
 /**
- * D270: Vorschläge zur Zinszahlung der Zwischenfinanzierung (geändert wird erst nach einem Klick):
- * betrag: { w, ab, betragCent } – der Betrag der wiederkehrenden Buchung weicht um mindestens 1 € vom Zins ab;
- * ende: wie endeBis – die Zinszahlung endet mit der Zuteilung.
+ * D276: Frühere wiederkehrende Zinszahlung der Zwischenfinanzierung, die noch zählt – sie stünde sonst doppelt in der
+ * Prognose. Die App schlägt vor, sie auszuschalten (erst nach einem Klick). Ergebnis: [wiederkehrende Buchung]
  */
-export function zwischenVorschlaege(z, plan, { wiederkehrend = [] }, heute) {
-  if (plan.fehlt || (z.ratenIds ?? []).length !== 1) return { betrag: null, ende: null };
-  const w = wiederkehrend.find((x) => x.id === z.ratenIds[0]);
-  if (!w || !wirksam(w)) return { betrag: null, ende: null };
-  const ab = [plusTageText(plan.beginn), heute].sort().at(-1);
-  const t = termine(w, ab, plan.ende)[0];
-  const betrag = t && Math.abs(t.betragCent - plan.zinsCent) >= 100 ? { w, ab: t.termin, betragCent: plan.zinsCent, bisherCent: t.betragCent } : null;
-  return { betrag, ende: endeBis(w, plan.ende) };
+export function alteZinszahlungen(z, { wiederkehrend = [] }) {
+  return (z.ratenIds ?? []).map((id) => wiederkehrend.find((w) => w.id === id)).filter((w) => w && wirksam(w));
 }
 
 /**
  * D270: Automatische Differenzzahlung bei der Ablösung – als geplante Einmalbuchung, die nie gespeichert wird
  * (Zukunftswerte werden bei jedem Öffnen berechnet). Erledigt, sobald eine Buchung mit geplantId auf sie zeigt.
+ * D276: dazu die Zinsen der Zwischenfinanzierung je Monat (id …#zins-JJJJ-MM).
  * Ergebnis: [geplante Einmalbuchung] für die Prognose
  */
 export function abgeleiteteZahlungen(finanzierungen, daten, heute) {
@@ -578,7 +572,15 @@ export function abgeleiteteZahlungen(finanzierungen, daten, heute) {
   for (const z of finanzierungen ?? []) {
     if (z.art !== 'zwischenfinanzierung' || !z.kontoId) continue;
     const plan = zwischenPlan(z, finanzierungen, daten, heute);
-    if (plan.fehlt || plan.differenzCent <= 0) continue;
+    if (plan.fehlt) continue;
+    for (const m of plan.monate) {
+      if (m.zinsCent <= 0) continue;
+      ergebnis.push({
+        id: `${z.id}#zins-${m.monat}`, abgeleitet: z.id, bezeichnung: `Zinsen ${z.name}`, art: 'ausgabe', kontoId: z.kontoId, gegenkontoId: null,
+        kategorieId: z.kategorieId, datum: m.datum, betragCent: m.zinsCent, erledigtAm: null, aktiv: true, projektId: null,
+      });
+    }
+    if (plan.differenzCent <= 0) continue;
     ergebnis.push({
       id: `${z.id}#differenz`,
       abgeleitet: z.id,
@@ -619,6 +621,11 @@ export function gruppiere(finanzierungen, daten, heute) {
     const g = gruppen.get(name) ?? { name, bausteine: [], restschuldHeuteCent: 0, rateCent: 0 };
     g.bausteine.push({ f, plan });
     g.restschuldHeuteCent += Math.max(0, plan.restschuldHeuteCent ?? 0);
+    if (f.art === 'zwischenfinanzierung') { // D276: Zinsen aus der Rechnung, solange sie läuft
+      if (plan.aktiv) g.rateCent += plan.zinsCent;
+      gruppen.set(name, g);
+      continue;
+    }
     for (const id of new Set([...(f.ratenIds ?? []), ...(f.sparIds ?? [])])) { // D272: eine Buchung für Spar- und Darlehensrate nur einmal
       const w = (daten.wiederkehrend ?? []).find((x) => x.id === id);
       if (laeuft(w)) g.rateCent += betragAm(w.stufen, heute);
