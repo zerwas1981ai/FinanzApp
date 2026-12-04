@@ -56,7 +56,8 @@ function kreditZeile(f, daten, heute) {
     angabe('Rate', zahlungText(f.ratenIds) || h('span', { class: 'warn-text' }, '⚠ wiederkehrende Buchung fehlt')),
     f.sondertilgungIds?.length > 0 && angabe('Sondertilgung', zahlungText(f.sondertilgungIds) || '–'),
     angabe('Startpunkt', `${formatEuro(p.start.restschuldCent)} am ${formatDatum(p.start.datum)} laut Bank`),
-    !vorbei && angabe(`Restschuld Ende ${monatText(p.dieserMonat)}`, h('strong', {}, formatEuro(p.restschuldJetztCent))),
+    !vorbei && angabe(`Restschuld heute (${formatDatum(heute)})`, h('strong', {}, formatEuro(p.restschuldHeuteCent)),
+      p.naechste ? h('span', { class: 'klein gedaempft' }, ` · nächste Rate ${formatDatum(p.naechste.datum)}: Tilgung ${formatEuro(p.naechste.tilgungCent + p.naechste.sondertilgungCent)}`) : ''),
     p.abbezahltMonat
       ? angabe('Abbezahlt', h('strong', { class: 'plus' }, monatText(p.abbezahltMonat)))
       : angabe(`Restschuld am ${formatDatum(f.endeAm)}`, h('strong', {}, formatEuro(p.restschuldAmEndeCent)), ' – muss dann abgelöst werden'),
@@ -85,7 +86,7 @@ function kreditZeile(f, daten, heute) {
 
   const rechts = p.abbezahltMonat
     ? h('span', { class: 'vertrag-kosten klein plus' }, `abbezahlt ${monatText(p.abbezahltMonat)}`)
-    : h('span', { class: 'betrag annahme vertrag-kosten' }, h('strong', {}, formatEuro(vorbei ? p.restschuldAmEndeCent : p.restschuldJetztCent)));
+    : h('span', { class: 'betrag annahme vertrag-kosten' }, h('strong', {}, formatEuro(vorbei ? p.restschuldAmEndeCent : p.restschuldHeuteCent)));
   const d = h('details', { class: 'vertrag', open: offen.has(f.id) },
     h('summary', { class: 'vertrag-kopf' },
       h('span', { class: 'vertrag-name' }, h('strong', {}, f.name), h('span', { class: 'klein gedaempft' }, ` · ${prozentText(f.sollzinsProzent)}`)),

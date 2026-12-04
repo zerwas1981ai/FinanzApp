@@ -64,11 +64,12 @@ function plusTageText(iso) {
  * Tilgungsplan eines Annuitätendarlehens Monat für Monat bis zum Laufzeitende (oder bis es abbezahlt ist).
  * daten: { wiederkehrend, buchungen }; heute "JJJJ-MM-TT".
  * Ergebnis: {
- *   monate: [{ monat, zinsCent, rateCent, tilgungCent, sondertilgungCent, restschuldCent, vergangen,
+ *   monate: [{ monat, datum (Tag der letzten Zahlung, ohne Zahlung Monatsende), zinsCent, rateCent, tilgungCent,
+ *              sondertilgungCent, restschuldCent, vergangen (datum <= heute),
  *              bank?: { restschuldCent (laut Bank), gerechnetCent, abweichungCent } }],
  *   jahre: [{ jahr, zinsCent, rateCent, tilgungCent, sondertilgungCent, restschuldCent, monate }],
  *   start: { datum, restschuldCent }, endeMonat, restschuldAmEndeCent, abbezahltMonat (null | "JJJJ-MM"),
- *   restschuldJetztCent (Ende des laufenden Monats), dieserMonat,
+ *   restschuldHeuteCent (D268: tagesgenau – nach der letzten Zahlung bis heute), naechste (Monatszeile der nächsten Zahlung), dieserMonat,
  *   bisher: { zinsCent, tilgungCent }, nochBisEnde: { zinsCent, tilgungCent }, diesesJahr: { zinsCent, tilgungCent },
  *   fehlend: [wiederkehrendId], nachEnde (Zahlungen nach Laufzeitende, nicht berücksichtigt)
  * }
@@ -115,7 +116,9 @@ export function tilgungsplan(f, daten, heute) {
     if (tilgungCent > rest) { tilgungCent = rest; rateCent = zinsCent + rest; }
     if (sondertilgungCent > rest - tilgungCent) sondertilgungCent = Math.max(0, rest - tilgungCent);
     rest -= tilgungCent + sondertilgungCent;
-    const zeile = { monat, zinsCent, rateCent, tilgungCent, sondertilgungCent, restschuldCent: rest, vergangen: monat < dieserMonat };
+    // D268: Zins und Tilgung eines Monats gelten erst am Tag der Zahlung als verrechnet
+    const datum = zahl.letzte || monatsende(`${monat}-01`);
+    const zeile = { monat, datum, zinsCent, rateCent, tilgungCent, sondertilgungCent, restschuldCent: rest, vergangen: datum <= heute };
     if (abgleich) zeile.bank = abgleich;
     else if (bank) {
       zeile.bank = { restschuldCent: bank.restschuldCent, gerechnetCent: rest, abweichungCent: rest - bank.restschuldCent };
@@ -129,7 +132,8 @@ export function tilgungsplan(f, daten, heute) {
   const summe = (filter) => monate.filter(filter).reduce((s, m) => ({
     zinsCent: s.zinsCent + m.zinsCent, tilgungCent: s.tilgungCent + m.tilgungCent + m.sondertilgungCent,
   }), { zinsCent: 0, tilgungCent: 0 });
-  const restBis = (monat) => monate.filter((m) => m.monat <= monat).at(-1)?.restschuldCent ?? start.restschuldCent;
+  // D268: tagesgenau – Restschuld nach der letzten Zahlung bis zu diesem Tag
+  const restAm = (tag) => monate.filter((m) => m.datum <= tag).at(-1)?.restschuldCent ?? start.restschuldCent;
 
   return {
     monate,
@@ -139,9 +143,10 @@ export function tilgungsplan(f, daten, heute) {
     restschuldAmEndeCent: monate.at(-1)?.restschuldCent ?? start.restschuldCent,
     abbezahltMonat,
     dieserMonat,
-    restschuldJetztCent: restBis(dieserMonat),
-    bisher: summe((m) => m.monat < dieserMonat),
-    nochBisEnde: summe((m) => m.monat >= dieserMonat),
+    restschuldHeuteCent: restAm(heute),
+    bisher: summe((m) => m.vergangen),
+    nochBisEnde: summe((m) => !m.vergangen),
+    naechste: monate.find((m) => !m.vergangen && m.rateCent + m.sondertilgungCent > 0) ?? null, // D268: nächste Zahlung
     diesesJahr: summe((m) => m.monat.slice(0, 4) === dieserMonat.slice(0, 4)),
     fehlend,
     nachEnde,

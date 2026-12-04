@@ -33,11 +33,24 @@ test('Tilgungsplan: Zins zuerst, Rest der Rate ist Tilgung', () => {
   const t = p.monate.reduce((s, m) => s + m.tilgungCent, 0);
   assert.equal(z + t, 42 * 100000);
   assert.equal(p.restschuldAmEndeCent, 10000000 - t);
-  assert.equal(p.bisher.zinsCent, p.monate[0].zinsCent + p.monate[1].zinsCent);
-  assert.equal(p.restschuldJetztCent, p.monate[2].restschuldCent);
+  assert.equal(p.bisher.zinsCent, p.monate[0].zinsCent + p.monate[1].zinsCent + p.monate[2].zinsCent); // D268: März-Rate am 01.03. schon gezahlt
+  assert.equal(p.restschuldHeuteCent, p.monate[2].restschuldCent); // März-Rate am 01.03. schon gezahlt
   assert.deepEqual(p.jahre.map((j) => j.jahr), [2026, 2027, 2028, 2029]);
   assert.equal(p.jahre[0].monate.length, 12);
   assert.equal(p.jahre[0].restschuldCent, p.monate[11].restschuldCent);
+});
+
+test('D268: Restschuld tagesgenau – Rate erst Ende des Monats ist heute noch nicht verrechnet', () => {
+  const w = { ...rate, start: '2026-01-28' };
+  const p = tilgungsplan(kredit, { wiederkehrend: [w], buchungen: [] }, '2026-03-10');
+  const [jan, feb, mrz] = p.monate;
+  assert.deepEqual([jan.datum, mrz.datum], ['2026-01-28', '2026-03-28']);
+  assert.equal(p.restschuldHeuteCent, feb.restschuldCent, 'am 10.03. gilt noch der Stand nach der Februar-Rate');
+  assert.equal(mrz.vergangen, false);
+  assert.equal(p.naechste.monat, '2026-03');
+  assert.equal(p.bisher.zinsCent, jan.zinsCent + feb.zinsCent);
+  assert.equal(tilgungsplan(kredit, { wiederkehrend: [w], buchungen: [] }, '2026-03-28').restschuldHeuteCent, mrz.restschuldCent);
+  assert.equal(tilgungsplan(kredit, { wiederkehrend: [w], buchungen: [] }, '2026-01-10').restschuldHeuteCent, 10000000, 'vor der ersten Rate: Startpunkt');
 });
 
 test('Echte Buchungen ersetzen den Termin, auch mit anderem Betrag; Papierkorb zählt nicht', () => {

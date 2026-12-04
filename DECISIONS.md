@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D267 · Datenmodell 31 · DB-Struktur 14 · Cache finanzapp-v160
+**Stand:** D268 · Datenmodell 31 · DB-Struktur 14 · Cache finanzapp-v161
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -47,7 +47,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Lupe versteht Betragsvergleiche „> 100“, „< 20“, „50-100“ (D261)
 - Wiederkehrende Ausgaben: Schalter „Zählt gegen Budget“ (D262)
 - Ausgaben auf mehrere Kategorien aufteilen: eine Zeile mit ✂ zum Aufklappen, intern ein Datensatz je Teil (D263)
-- Hausfinanzierung, Schritt 1: Annuitätendarlehen mit Tilgungsplan unter Projekte → Finanzierung; Sollzins aus dem Vertrag ist die einzige erlaubte Prozentzahl (D265); ein Stand gilt genau an seinem Datum (D267)
+- Hausfinanzierung, Schritt 1: Annuitätendarlehen mit Tilgungsplan unter Projekte → Finanzierung; Sollzins aus dem Vertrag ist die einzige erlaubte Prozentzahl (D265); ein Stand gilt genau an seinem Datum (D267); Restschuld heute tagesgenau (D268)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3259,3 +3259,11 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   Folgemonat. Ein späterer Stand laut Bank, der vor der letzten Zahlung seines Monats liegt, wird zuerst abgeglichen,
   danach wird der Monat gerechnet. Die Abweichung vergleicht mit dem Wert, den die App genau für dieses Datum gerechnet hat
   (`bank.gerechnetCent`); der Dialog „Stand laut Bank“ zeigt ihn vorab.
+
+## D268 – Restschuld tagesgenau
+*Wunsch des Nutzers, 04.12.2026: Betrag oben rechts in der Kreditzeile – kommt die Rate erst Ende des Monats, ist ihre Tilgung heute noch nicht verrechnet*
+- Bisher zeigte die Kreditzeile die Restschuld am **Ende des laufenden Monats**, also schon nach der Rate, auch wenn sie erst
+  am 28. kommt. Jetzt: **Restschuld heute** = Stand nach der letzten Zahlung bis heute (bzw. Startpunkt).
+- Jede Monatszeile hat ein `datum` (Tag der letzten Zahlung im Monat, ohne Zahlung Monatsende). „Seit …“ (bisher) und „Noch bis
+  Laufzeitende“ trennen nach diesem Tag statt nach dem Monat. Neben der Restschuld steht die nächste Rate mit Datum und Tilgung.
+- Zwischen zwei Raten bleibt die Restschuld gleich (der Zins wird mit der Rate verrechnet, wie bei der Bank).
