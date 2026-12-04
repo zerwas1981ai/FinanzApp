@@ -49,6 +49,8 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
   D270: Bausparvertrag (Bausparsumme, Bewertungszahl, Zuteilung, Guthaben-Stände, Guthabenzins, Sparrate; Ansparplan bis zur
   Zuteilung, danach Bauspardarlehen) und Zwischenfinanzierung (Kredit, Bausparvertrag, Konto, Kategorie, Zinszahlung; Betrag =
   Restschuld des Kredits am Laufzeitende, nur Zinsen; fehlender Betrag bei der Ablösung als berechnete geplante Ausgabe).
+  D271: Bausparvertrag optional mit „ablösen am“ (nach der Zuteilung) samt Konto und Kategorie; die Restschuld nach der Rate des
+  Monats erscheint als berechnete geplante Ausgabe, die Rate endet per Vorschlag.
 - Wiederkehrende Buchung: Intervall (wöchentlich/zweiwöchentlich/monatlich/vierteljährlich/halbjährlich/jährlich, D197, D245),
   Tag im Monat (wie erster Termin, Beginn = 1. (D246), Mitte = 15., 3 Tage vor Monatsende, Monatsletzter; D245), Start, optional Ende, Wertänderungen ab Datum, feste Abweichung je
   Kalendermonat (jedes Jahr, D94), einzelne Monate überspringen oder verschieben;

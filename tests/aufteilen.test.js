@@ -78,6 +78,6 @@ test('D263: Mehrere ändern überspringt aufgeteilte Buchungen', () => {
 
 test('D263: Migration auf Version 30', () => {
   const { daten: d } = migriereDaten({ version: 29, konten: [], kategorien: [], buchungen: [{ id: 'x', art: 'ausgabe' }] });
-  assert.equal(d.version, 33);
+  assert.equal(d.version, 34);
   assert.deepEqual([d.buchungen[0].aufteilungId, d.buchungen[0].teilNr], [null, null]);
 });

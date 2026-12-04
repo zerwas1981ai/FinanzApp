@@ -3,6 +3,7 @@
 // Vorschlag „Ende der Rate eintragen“.
 // D270 (Schritt 3+4): Bausparvertrag mit Anspar- und Darlehensphase, Zwischenfinanzierung (Betrag = Restschuld des Kredits
 // am Laufzeitende, nur Zinsen, Ende = Zuteilung), automatische Differenzzahlung bei der Ablösung (in der Prognose berechnet).
+// D271: Vorzeitige Ablösung des Bauspardarlehens an einem Tag – Restschuld als berechnete Einmalzahlung in der Prognose.
 // Reine Funktionen ohne Datenbank – mit `npm test` geprüft.
 //
 // Datensatz in der Sammlung "finanzierungen" (Datenversion 31, ab 32 mit gruppe, Entgelt und Zulage):
@@ -17,6 +18,8 @@
 //     (erster = Startpunkt), guthabenzinsProzent (zum 31.12. und bei Zuteilung gutgeschrieben), sparIds [wiederkehrendId];
 //     Darlehensphase: sollzinsProzent, ratenIds/sondertilgungIds (dürfen bis zur Zuteilung leer sein), staende = Stände des
 //     Bauspardarlehens laut Bank (optional); entgelt gilt in beiden Phasen.
+//     ab Datenversion 34 (D271): abloesungAm (null | Tag der vorzeitigen Ablösung, nach der Rate des Monats) mit
+//     kontoId + kategorieId für die Restzahlung.
 //   art 'zwischenfinanzierung': kreditId (Restschuld dieses Kredits am Laufzeitende = Betrag), bausparId (löst ab bei Zuteilung),
 //     sollzinsProzent, ratenIds (Zinszahlung), kontoId + kategorieId (für die Differenzzahlung).
 //   staende: [{ datum, restschuldCent }] (Restschuld laut Bank, z. B. Jahresauszug; der erste ist der Startpunkt,
@@ -97,10 +100,13 @@ function plusTageText(iso) {
 export function tilgungsplan(f, daten, heute) {
   const staende = [...(f.staende ?? [])].sort((a, b) => a.datum.localeCompare(b.datum));
   const start = staende[0];
-  const endeMonat = f.endeAm ? f.endeAm.slice(0, 7) : LETZTER_MONAT;
+  // D271: vorzeitige Ablösung – an diesem Tag wird die dann offene Restschuld auf einmal gezahlt
+  const abloesung = f.abloesungAm && f.abloesungAm > start.datum && (!f.endeAm || f.abloesungAm < f.endeAm) ? f.abloesungAm : null;
+  const endeMonat = abloesung ? abloesung.slice(0, 7) : f.endeAm ? f.endeAm.slice(0, 7) : LETZTER_MONAT;
   const startMonat = start.datum.slice(0, 7);
-  const { liste, fehlend } = zahlungen(f, daten, start.datum, monatsende(`${endeMonat}-01`));
-  const nachEnde = f.endeAm ? zahlungen(f, daten, monatsende(f.endeAm), monatsende(`${plusMonate(endeMonat, 24)}-01`)).liste.length : 0;
+  const { liste, fehlend } = zahlungen(f, daten, start.datum, abloesung ?? monatsende(`${endeMonat}-01`));
+  const endeTag = abloesung ?? (f.endeAm ? monatsende(f.endeAm) : null);
+  const nachEnde = endeTag ? zahlungen(f, daten, endeTag, monatsende(`${plusMonate(endeMonat, 24)}-01`)).liste.length : 0;
 
   // Zahlungen je Monat (jede in ihrem eigenen Monat; vor dem Startpunkt liegt keine – zahlungen() beginnt danach)
   const jeMonat = new Map();
@@ -153,6 +159,11 @@ export function tilgungsplan(f, daten, heute) {
       rest = bank.restschuldCent;
       zeile.restschuldCent = rest;
     }
+    // D271: Restzahlung am Tag der Ablösung (nach der Rate des Monats) – tilgt ganz wie eine Sondertilgung
+    if (abloesung && monat === endeMonat && rest > 0) {
+      Object.assign(zeile, { abloesungCent: rest, sondertilgungCent: zeile.sondertilgungCent + rest, restschuldCent: 0, datum: abloesung, vergangen: abloesung <= heute });
+      rest = 0;
+    }
     monate.push(zeile);
     if (rest <= 0) { abbezahltMonat = monat; break; }
   }
@@ -180,6 +191,7 @@ export function tilgungsplan(f, daten, heute) {
     diesesJahr: summe((m) => m.monat.slice(0, 4) === dieserMonat.slice(0, 4)),
     fehlend,
     nachEnde,
+    abloesung: abloesung ? { datum: abloesung, cent: monate.find((m) => m.abloesungCent)?.abloesungCent ?? 0 } : null, // D271
   };
 }
 
@@ -246,7 +258,7 @@ export function baueFinanzierung(eingabe, { finanzierungen = [], alt = null, jet
   const sondertilgungIds = art === 'zwischenfinanzierung' ? [] : [...new Set(eingabe.sondertilgungIds ?? [])].filter((id) => !ratenIds.includes(id));
 
   // D270: Bausparvertrag
-  const bs = { bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [] };
+  const bs = { bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [], abloesungAm: null };
   if (art === 'bausparvertrag') {
     if (!(Number.isInteger(eingabe.bausparsummeCent) && eingabe.bausparsummeCent > 0)) throw new Error('Bitte die Bausparsumme eintragen.');
     if (!ISO.test(eingabe.zuteilungAm ?? '')) throw new Error('Bitte den erwarteten Zuteilungstermin wählen (laut Bausparkasse).');
@@ -261,6 +273,14 @@ export function baueFinanzierung(eingabe, { finanzierungen = [], alt = null, jet
       sparIds: [...new Set(eingabe.sparIds ?? [])],
     });
     if (!bs.sparIds.length) throw new Error('Bitte die wiederkehrende Buchung mit der Sparrate wählen.');
+    // D271: vorzeitige Ablösung (optional) – mit Konto und Kategorie der Restzahlung
+    if (eingabe.abloesungAm) {
+      if (!ISO.test(eingabe.abloesungAm)) throw new Error('Bitte ein gültiges Datum für die Ablösung wählen.');
+      if (eingabe.abloesungAm <= eingabe.zuteilungAm) throw new Error('Die Ablösung muss nach der Zuteilung liegen.');
+      if (!eingabe.kontoId) throw new Error('Bitte das Konto für die Restzahlung wählen.');
+      if (!eingabe.kategorieId) throw new Error('Bitte die Kategorie für die Restzahlung wählen.');
+      bs.abloesungAm = eingabe.abloesungAm;
+    }
   }
   // D270: Zwischenfinanzierung
   const zf = { kreditId: null, bausparId: null, kontoId: null, kategorieId: null };
@@ -271,6 +291,7 @@ export function baueFinanzierung(eingabe, { finanzierungen = [], alt = null, jet
     if (!eingabe.kategorieId) throw new Error('Bitte die Kategorie für die Differenzzahlung wählen.');
     Object.assign(zf, { kreditId: eingabe.kreditId, bausparId: eingabe.bausparId, kontoId: eingabe.kontoId, kategorieId: eingabe.kategorieId });
   }
+  if (bs.abloesungAm) Object.assign(zf, { kontoId: eingabe.kontoId, kategorieId: eingabe.kategorieId }); // D271
   return {
     id: alt?.id ?? crypto.randomUUID(),
     art,
@@ -322,16 +343,18 @@ export function endeBis(w, letzterTag, letzteCent = null) {
  * D269: Vorschlag „Ende der Rate eintragen“. Läuft die (einzige) wiederkehrende Rate über das Laufzeitende bzw. über
  * „abbezahlt“ hinaus, schlägt die App vor, ihr Ende auf den letzten Termin zu setzen – beim Abbezahlen mit dem
  * kleineren letzten Betrag (nur für diesen Termin). Geändert wird erst nach einem Klick (siehe mitEndeDerRate).
- * Ergebnis: null | { w, termin, datum, letzteCent (null = Betrag bleibt), grund: 'abbezahlt'|'laufzeit' }
+ * Ergebnis: null | { w, termin, datum, letzteCent (null = Betrag bleibt), grund: 'abbezahlt'|'laufzeit'|'abloesung' (D271) }
  */
 export function endeVorschlag(f, plan, { wiederkehrend = [] }) {
   if ((f.ratenIds ?? []).length !== 1) return null;
   const w = wiederkehrend.find((x) => x.id === f.ratenIds[0]);
-  const grund = plan.abbezahltMonat ? 'abbezahlt' : (f.endeAm ? 'laufzeit' : null);
+  // D271: bei der Ablösung endet die Rate mit der letzten Zahlung bis zum Ablösetag (Betrag bleibt)
+  const grund = plan.abloesung?.cent > 0 ? 'abloesung' : plan.abbezahltMonat ? 'abbezahlt' : (f.endeAm ? 'laufzeit' : null);
   if (!grund) return null;
   const monat = plan.abbezahltMonat ?? plan.endeMonat;
   const letzte = plan.monate.find((m) => m.monat === monat);
-  const v = endeBis(w, grund === 'laufzeit' ? f.endeAm : monatsende(`${monat}-01`), grund === 'abbezahlt' ? letzte?.rateCent : null);
+  const bis = grund === 'abloesung' ? plan.abloesung.datum : grund === 'laufzeit' ? f.endeAm : monatsende(`${monat}-01`);
+  const v = endeBis(w, bis, grund === 'abbezahlt' ? letzte?.rateCent : null);
   return v && { ...v, grund };
 }
 
@@ -513,6 +536,16 @@ export function zwischenVorschlaege(z, plan, { wiederkehrend = [] }, heute) {
  */
 export function abgeleiteteZahlungen(finanzierungen, daten, heute) {
   const ergebnis = [];
+  // D271: Restzahlung bei vorzeitiger Ablösung eines Bauspardarlehens
+  for (const b of finanzierungen ?? []) {
+    if (b.art !== 'bausparvertrag' || !b.abloesungAm || !b.kontoId) continue;
+    const a = bausparPlan(b, daten, heute).darlehen?.abloesung;
+    if (!(a?.cent > 0)) continue;
+    ergebnis.push({
+      id: `${b.id}#abloesung`, abgeleitet: b.id, bezeichnung: `Ablösung ${b.name}`, art: 'ausgabe', kontoId: b.kontoId, gegenkontoId: null,
+      kategorieId: b.kategorieId, datum: a.datum, betragCent: a.cent, erledigtAm: null, aktiv: true, projektId: null,
+    });
+  }
   for (const z of finanzierungen ?? []) {
     if (z.art !== 'zwischenfinanzierung' || !z.kontoId) continue;
     const plan = zwischenPlan(z, finanzierungen, daten, heute);

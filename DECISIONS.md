@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D270 · Datenmodell 33 · DB-Struktur 14 · Cache finanzapp-v163
+**Stand:** D271 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v164
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -50,6 +50,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Hausfinanzierung, Schritt 1: Annuitätendarlehen mit Tilgungsplan unter Projekte → Finanzierung; Sollzins aus dem Vertrag ist die einzige erlaubte Prozentzahl (D265); ein Stand gilt genau an seinem Datum (D267); Restschuld heute tagesgenau (D268)
 - Hausfinanzierung, Schritt 2: Bauspardarlehen (bis abbezahlt, Jahresentgelt, Zulage), Klammer „Finanzierung“ wie „Haus“ mit Gesamtsummen, Vorschlag „Ende der Rate eintragen“ (D269)
 - Hausfinanzierung, Schritt 3+4: Bausparvertrag (Ansparphase mit Guthabenzins → Bauspardarlehen) und Zwischenfinanzierung (Betrag = Restschuld des Kredits, nur Zinsen, Differenz bei Ablösung automatisch als geplante Ausgabe); Vertragszinsen inkl. Guthabenzins sind die erlaubten Prozentzahlen (D270)
+- Vorzeitige Ablösung des Bauspardarlehens (Bausparvertrag): nach der Rate des Monats die Restschuld als berechnete Einmalzahlung in der Prognose, Konto/Kategorie wählbar; Rate endet per Vorschlag (D271)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3313,3 +3314,17 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - **Prozent-Regel**: Die Ausnahme gilt jetzt für **Zinssätze aus Verträgen** (Sollzins, Guthabenzins). Inflation und
   Prozentsteigerungen bleiben ausgeschlossen.
 - Knopf „+ Baustein“, Dialog mit vier Arten. Datenversion 33 (Felder für Bausparvertrag und Zwischenfinanzierung).
+
+## D271 – Vorzeitige Ablösung des Bauspardarlehens
+*Wunsch des Nutzers, 04.12.2026: Bauspardarlehen 3 im Oktober 2034 mit einer Restzahlung ablösen*
+- Beim **Bausparvertrag** optional „Bauspardarlehen ablösen am“ (`abloesungAm`, nach der Zuteilung) mit **Konto und
+  Kategorie** der Restzahlung (wählbar wie bei der Differenzzahlung, Vorgabe „Rate Finanzierung“).
+- Rechnung: Die Rate des Monats läuft normal (mit dem vollen Monatszins, 30/360); am Ablösetag wird die dann offene
+  Restschuld auf einmal gezahlt – im Tilgungsplan wie eine Sondertilgung, danach ist das Darlehen abbezahlt. Raten nach dem
+  Ablösetag zählen im Tilgungsplan nicht. Ein späterer Stand laut Bank fließt wie immer ein.
+- Die **Restzahlung** erscheint als berechnete geplante Einmalausgabe in der Prognose (wie D270, nie gespeichert, id
+  `…#abloesung`). Ohne verknüpfte Darlehensrate kann die App sie nicht berechnen (Hinweis); ist das Darlehen schon vorher
+  abbezahlt, gibt es keine.
+- **Vorschlag**: Die Darlehensrate endet mit der letzten Zahlung bis zum Ablösetag – eingetragen erst nach einem Klick.
+- Den genauen Ablösebetrag nennt die Bausparkasse; Abweichungen (z. B. Zinstage) gleicht ein Stand laut Bank aus.
+- Datenversion 34 (`abloesungAm`).

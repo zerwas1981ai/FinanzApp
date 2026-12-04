@@ -111,6 +111,8 @@ export async function ladeTestdaten() {
   const jahrJetzt = Number(heute.slice(0, 4));
   wiederkehrend('sparrate3', 'Bausparvertrag 3', 'ausgabe', giro, 20000, 'monatlich', tag(monate[0], 15), { kategorieId: kat('Wohnen', 'Bausparvertrag'), ohneBudget: true });
   if (wk.sparrate3) wk.sparrate3.stufen.push({ ab: `${jahrJetzt + 2}-07-15`, betragCent: 60000 });
+  // D271: Rate des Bauspardarlehens ab der Zuteilung (erfunden)
+  wiederkehrend('bausparrate3', 'Bauspardarlehen 3', 'ausgabe', giro, 30000, 'monatlich', `${jahrJetzt + 4}-12-15`, { kategorieId: kat('Wohnen', 'Bausparvertrag'), ohneBudget: true });
   wiederkehrend('zwischenzins', 'Zinsen Zwischenfinanzierung', 'ausgabe', giro, 20000, 'monatlich', `${jahrJetzt + 2}-07-30`, { kategorieId: kat('Wohnen', 'Rate Finanzierung'), ohneBudget: true, partner: '' });
   /* ---------- Verträge (D148, erfunden) ---------- */
   // Internet: 24 Monate ab vor knapp 2 Jahren → Kündigungsfrist naht (Hinweis oben in der Übersicht)
@@ -264,11 +266,13 @@ export async function ladeTestdaten() {
       kreditId: null, bausparId: null, kontoId: null, kategorieId: null, erstelltAm: jetzt, geaendertAm: jetzt, testdaten: true };
     const bsv3 = {
       ...leer, id: crypto.randomUUID(), art: 'bausparvertrag', name: 'Bausparvertrag 3 (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 2.45,
-      entgeltCent: 1200, entgeltMonat: 1, staende: [], ratenIds: [],
+      entgeltCent: 1200, entgeltMonat: 1, staende: [], ratenIds: wk.bausparrate3 ? [wk.bausparrate3.id] : [],
       bausparsummeCent: 5000000, bewertungszahl: 30.5, zuteilungAm: `${jahr + 4}-11-30`,
       guthabenStaende: [{ datum: plusTage(`${monate[0]}-01`, -1), guthabenCent: 800000 }], guthabenzinsProzent: 0.1, sparIds: [wk.sparrate3.id],
-      notiz: 'Erfundener Bausparvertrag – Rate des Bauspardarlehens noch nicht verknüpft',
+      notiz: 'Erfundener Bausparvertrag',
     };
+    // D271: vorzeitige Ablösung zwei Jahre nach der Zuteilung (erfunden)
+    if (wk.bausparrate3) Object.assign(bsv3, { abloesungAm: `${jahr + 6}-10-31`, kontoId: giro.id, kategorieId: kat('Wohnen', 'Rate Finanzierung') });
     await db.speichere('finanzierungen', bsv3);
     if (kreditTest && wk.zwischenzins) {
       await db.speichere('finanzierungen', {

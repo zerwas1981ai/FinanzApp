@@ -169,14 +169,14 @@ test('Eingaben prüfen und Datensatz bauen', () => {
 });
 
 test('Migration auf Version 31 legt die Sammlung „finanzierungen“ an; 32 ergänzt gruppe, Entgelt und Zulage', () => {
-  assert.equal(DATENMODELL_VERSION, 33);
+  assert.equal(DATENMODELL_VERSION, 34);
   const { daten } = migriereDaten({ version: 30, buchungen: [] });
   assert.deepEqual(daten.finanzierungen, []);
   const { daten: d32 } = migriereDaten({ version: 31, finanzierungen: [{ id: 'f', art: 'annuitaet', name: 'K' }] });
   assert.deepEqual(d32.finanzierungen[0], {
     id: 'f', art: 'annuitaet', name: 'K', gruppe: '', entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null,
     bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [],
-    kreditId: null, bausparId: null, kontoId: null, kategorieId: null,
+    kreditId: null, bausparId: null, kontoId: null, kategorieId: null, abloesungAm: null,
   });
 });
 
@@ -349,4 +349,45 @@ test('D270: Bausparvertrag und Zwischenfinanzierung prüfen', () => {
   assert.deepEqual([z.kreditId, z.bausparId, z.kontoId, z.kategorieId, z.staende], ['f-kredit', 'f-bsv3', 'k-tg', 'kat-rate', []]);
   assert.throws(() => baueFinanzierung({ ...zwischen, name: 'Z', kontoId: '' }), /Konto/);
   assert.throws(() => baueFinanzierung({ ...zwischen, name: 'Z', ratenIds: [] }), /Zinsen/);
+});
+
+/* ---------- D271: vorzeitige Ablösung des Bauspardarlehens ---------- */
+
+const mitAbloesung = { ...bsv3, abloesungAm: '2034-10-31', kontoId: 'k-tg', kategorieId: 'kat-rate' };
+
+test('D271: Ablösung – nach der Rate des Monats wird die Restschuld auf einmal gezahlt', () => {
+  const ohne = bausparPlan(bsv3, daten3, '2026-03-10').darlehen;
+  const p = bausparPlan(mitAbloesung, daten3, '2026-03-10').darlehen;
+  const okt = p.monate.at(-1);
+  assert.equal(okt.monat, '2034-10');
+  assert.equal(okt.rateCent, 45000, 'die Oktober-Rate läuft normal');
+  const restNachRate = ohne.monate.find((m) => m.monat === '2034-10').restschuldCent;
+  assert.deepEqual([okt.abloesungCent, okt.restschuldCent, okt.datum], [restNachRate, 0, '2034-10-31']);
+  assert.deepEqual(p.abloesung, { datum: '2034-10-31', cent: restNachRate });
+  assert.equal(p.abbezahltMonat, '2034-10');
+  // Tilgung gesamt = Darlehen (inkl. Restzahlung), Entgelte extra
+  const tilgung = p.monate.reduce((s, m) => s + m.tilgungCent + m.sondertilgungCent, 0);
+  const entgelte = p.monate.reduce((s, m) => s + m.entgeltCent, 0);
+  assert.equal(tilgung - entgelte, p.start.restschuldCent);
+});
+
+test('D271: Restzahlung erscheint automatisch in der Prognose; Rate endet per Vorschlag', () => {
+  const alle = [grossKredit, mitAbloesung, zwischen];
+  const a = abgeleiteteZahlungen(alle, daten3, '2026-03-10').find((x) => x.id === 'f-bsv3#abloesung');
+  const p = bausparPlan(mitAbloesung, daten3, '2026-03-10');
+  assert.deepEqual([a.art, a.kontoId, a.kategorieId, a.datum, a.betragCent, a.abgeleitet], ['ausgabe', 'k-tg', 'kat-rate', '2034-10-31', p.darlehen.abloesung.cent, 'f-bsv3']);
+  const v = endeVorschlag(p.darlehenF, p.darlehen, daten3);
+  assert.deepEqual([v.grund, v.termin, v.letzteCent], ['abloesung', '2034-10-15', null]);
+  // Ohne Ablösung oder ohne verknüpfte Rate: keine Restzahlung
+  assert.equal(abgeleiteteZahlungen([grossKredit, bsv3, zwischen], daten3, '2026-03-10').some((x) => x.id.endsWith('#abloesung')), false);
+  assert.equal(abgeleiteteZahlungen([{ ...mitAbloesung, ratenIds: [] }], daten3, '2026-03-10').length, 0);
+});
+
+test('D271: Ablösung prüfen – nach der Zuteilung, mit Konto und Kategorie', () => {
+  const b = baueFinanzierung({ ...mitAbloesung, name: 'B' });
+  assert.deepEqual([b.abloesungAm, b.kontoId, b.kategorieId], ['2034-10-31', 'k-tg', 'kat-rate']);
+  assert.deepEqual([baueFinanzierung({ ...bsv3, name: 'B' }).abloesungAm, baueFinanzierung({ ...bsv3, name: 'B', kontoId: 'x' }).kontoId], [null, null]);
+  assert.throws(() => baueFinanzierung({ ...mitAbloesung, name: 'B', abloesungAm: '2032-10-31' }), /nach der Zuteilung/);
+  assert.throws(() => baueFinanzierung({ ...mitAbloesung, name: 'B', kontoId: '' }), /Konto/);
+  assert.throws(() => baueFinanzierung({ ...mitAbloesung, name: 'B', kategorieId: null }), /Kategorie/);
 });

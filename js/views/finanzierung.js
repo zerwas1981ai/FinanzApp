@@ -3,6 +3,7 @@
 // und Stände laut Bank mit Abweichung. Die Rate kommt aus verknüpften wiederkehrenden Buchungen – nichts doppelt.
 // D269 (Schritt 2): Bauspardarlehen, Klammer „Finanzierung“ (z. B. „Haus“) mit Gesamtsummen, Vorschlag „Ende der Rate“.
 // D270 (Schritt 3+4): Bausparvertrag (Ansparen → Darlehen) und Zwischenfinanzierung mit Differenzzahlung.
+// D271: vorzeitige Ablösung des Bauspardarlehens mit Restzahlung in der Prognose.
 
 import { h } from '../dom.js';
 import * as db from '../db.js';
@@ -334,13 +335,16 @@ function bausparZeile(f, p, daten, heute) {
     angabe('Rate ab Zuteilung', zahlungText(f.ratenIds, daten, heute)
       || h('span', { class: 'warn-text' }, 'noch nicht verknüpft – lege die Rate als wiederkehrende Buchung ab der Zuteilung an und wähle sie unter „Bearbeiten“.')),
     f.sondertilgungIds?.length > 0 && angabe('Sondertilgung', zahlungText(f.sondertilgungIds, daten, heute)),
+    f.abloesungAm && angabe('Ablösung', abloesungText(f, p, daten)), // D271
     p.darlehen && (p.darlehen.abbezahltMonat
       ? angabe('Abbezahlt', h('strong', { class: 'plus' }, monatText(p.darlehen.abbezahltMonat)), ' (voraussichtlich)')
       : angabe('Abbezahlt', h('span', { class: 'warn-text' }, `nicht bis Ende 2050 – Rest dann ${formatEuro(p.darlehen.restschuldAmEndeCent)}`))),
     p.zugeteilt && p.darlehen && angabe(`Restschuld heute (${formatDatum(heute)})`, h('strong', {}, formatEuro(p.darlehen.restschuldHeuteCent))),
     sparEnde && angabe('Vorschlag', h('span', {}, `Die Sparrate endet mit der Zuteilung – letzte Zahlung am ${formatDatum(sparEnde.datum)}. `,
       vorschlagKnopf('Ende eintragen', () => mitEndeDerRate(sparEnde), 'Ende der Sparrate eingetragen'))),
-    darlehensEnde && angabe('Vorschlag', h('span', {}, `Die Darlehensrate endet voraussichtlich mit der Zahlung am ${formatDatum(darlehensEnde.datum)}`
+    darlehensEnde && angabe('Vorschlag', h('span', {}, darlehensEnde.grund === 'abloesung'
+      ? `Die Darlehensrate endet mit der Ablösung – letzte Zahlung am ${formatDatum(darlehensEnde.datum)}. `
+      : `Die Darlehensrate endet voraussichtlich mit der Zahlung am ${formatDatum(darlehensEnde.datum)}`
       + (darlehensEnde.letzteCent != null ? ` (letzte Rate nur ${formatEuro(darlehensEnde.letzteCent)})` : '') + '. ',
     vorschlagKnopf('Ende eintragen', () => mitEndeDerRate(darlehensEnde), 'Ende der Rate eingetragen'))),
     sp.fehlend.length > 0 && angabe('Achtung', h('span', { class: 'warn-text' }, 'Die verknüpfte Sparrate gibt es nicht mehr – bitte unter „Bearbeiten“ neu wählen.')),
@@ -361,6 +365,17 @@ function bausparZeile(f, p, daten, heute) {
     ? h('strong', {}, formatEuro(p.restschuldHeuteCent))
     : h('strong', { class: 'plus', title: 'Guthaben heute' }, formatEuro(sp.guthabenHeuteCent)));
   return aufklappZeile(f, `Bausparvertrag · ${prozentText(f.sollzinsProzent)}`, `Zuteilung ${formatDatum(f.zuteilungAm)} · Auszahlung ${formatEuro(p.auszahlungCent)}`, rechts, inhalt);
+}
+
+/** D271: Text zur vorzeitigen Ablösung (Restzahlung, Konto, Kategorie) */
+function abloesungText(f, p, daten) {
+  const a = p.darlehen?.abloesung;
+  if (!p.darlehen) return h('span', { class: 'warn-text' }, `am ${formatDatum(f.abloesungAm)} – die Restzahlung berechnet die App, sobald die Rate des Bauspardarlehens verknüpft ist.`);
+  if (!(a?.cent > 0)) return `am ${formatDatum(f.abloesungAm)} – nicht nötig, das Darlehen ist dann schon abbezahlt.`;
+  const konto = (daten.konten ?? []).find((k) => k.id === f.kontoId);
+  const kat = (daten.kategorien ?? []).find((k) => k.id === f.kategorieId);
+  return h('span', {}, 'Restzahlung ', h('strong', { class: 'negativ' }, formatEuro(a.cent)),
+    ` am ${formatDatum(a.datum)} (nach der Rate des Monats) – von ${konto?.name ?? '?'} als „${kat?.name ?? '?'}“. Steht automatisch in der Prognose.`);
 }
 
 /** Ansparphase je Jahr, per Antippen die Monate */
@@ -501,8 +516,11 @@ function kreditDialog(f, daten) {
   const gBetrag = eingabe({ label: 'Guthaben laut Bausparkasse', inputmode: 'decimal', class: 'eingabe-betrag', value: gStart ? centZuEingabe(gStart.guthabenCent) : '' });
   const gZins = eingabe({ label: 'Guthabenzins in %', inputmode: 'decimal', value: f?.guthabenzinsProzent != null ? String(f.guthabenzinsProzent).replace('.', ',') : '', placeholder: 'z. B. 0,1', hilfe: 'Laut Vertrag; gutgeschrieben zum 31.12. und bei der Zuteilung.' });
   const spar = zahlungsWahl('Sparrate (wiederkehrende Buchung)', 'Die höhere Sparrate ab Kreditende als Betragsstufe dort eintragen.', daten, f?.sparIds ?? []);
+  // D271: vorzeitige Ablösung des Bauspardarlehens
+  const abloesung = eingabe({ label: 'Bauspardarlehen ablösen am (optional)', type: 'date', value: f?.abloesungAm ?? '',
+    hilfe: 'Tag, an dem du nach der Rate des Monats den Rest auf einmal zahlst. Die App berechnet den Betrag und trägt ihn in die Prognose ein.' });
   const bausparFeld = h('div', {}, h('div', { class: 'feld-paar' }, summe.feld, bwz.feld), zuteilung.feld,
-    h('div', { class: 'feld-paar' }, gDatum.feld, gBetrag.feld), gZins.feld, spar.feld);
+    h('div', { class: 'feld-paar' }, gDatum.feld, gBetrag.feld), gZins.feld, spar.feld, abloesung.feld);
   // D270: Zwischenfinanzierung
   const kredite = (daten.finanzierungen ?? []).filter((x) => x.endeAm && x.id !== f?.id);
   const bausparVertraege = (daten.finanzierungen ?? []).filter((x) => x.art === 'bausparvertrag');
@@ -515,8 +533,8 @@ function kreditDialog(f, daten) {
     .sort((a, b) => `${katName.get(a.elternId).name} ${a.name}`.localeCompare(`${katName.get(b.elternId).name} ${b.name}`, 'de'));
   const vorgabeKat = ausgabeKats.find((k) => k.name === 'Rate Finanzierung')?.id ?? '';
   const katWahl = auswahl({ label: 'als Kategorie', optionen: [{ wert: '', text: 'Bitte wählen' }, ...ausgabeKats.map((k) => ({ wert: k.id, text: `${katName.get(k.elternId).name} › ${k.name}` }))], wert: f?.kategorieId ?? vorgabeKat });
+  const zahlungFeld = h('div', {}, h('div', { class: 'feld-paar' }, kontoWahl.feld, katWahl.feld)); // Differenz- bzw. Restzahlung (D270, D271)
   const zwischenFeld = h('div', {}, h('div', { class: 'feld-paar' }, kreditWahl.feld, bausparWahl.feld),
-    h('div', { class: 'feld-paar' }, kontoWahl.feld, katWahl.feld),
     h('small', { class: 'feld-hilfe' }, 'Betrag = Restschuld des Kredits am Laufzeitende (automatisch). Reicht die Auszahlung des Bausparvertrags nicht, erscheint die Differenz als Ausgabe in der Prognose.'));
 
   const raten = zahlungsWahl('Rate (wiederkehrende Buchung)', 'Die monatliche Rate aus Zins und Tilgung.', daten, f?.ratenIds ?? []);
@@ -537,6 +555,8 @@ function kreditDialog(f, daten) {
     zulageFeld.hidden = a !== 'bauspardarlehen';
     bausparFeld.hidden = a !== 'bausparvertrag';
     zwischenFeld.hidden = a !== 'zwischenfinanzierung';
+    zahlungFeld.hidden = !(a === 'zwischenfinanzierung' || (a === 'bausparvertrag' && abloesung.input.value));
+    setzeText(kontoWahl.feld, a === 'zwischenfinanzierung' ? 'Differenzzahlung von Konto' : 'Restzahlung von Konto');
     sonder.feld.hidden = a === 'zwischenfinanzierung';
     setzeText(ende.feld, a === 'bauspardarlehen' ? 'Läuft bis (optional)' : 'Läuft bis', a === 'bauspardarlehen' ? 'Leer lassen: läuft, bis es abbezahlt ist.' : 'Ende der Laufzeit bzw. der Zinsbindung.');
     setzeText(zins.feld, a === 'bausparvertrag' ? 'Sollzins des Bauspardarlehens in %' : 'Sollzins in % (gebunden)');
@@ -545,6 +565,7 @@ function kreditDialog(f, daten) {
       a === 'zwischenfinanzierung' ? 'Nur Zinsen – die App schlägt den passenden Betrag vor.' : a === 'bausparvertrag' ? 'Kannst du später anlegen und hier verknüpfen.' : 'Die monatliche Rate aus Zins und Tilgung.');
   };
   art.select.addEventListener('change', passeAn);
+  abloesung.input.addEventListener('input', passeAn);
   passeAn();
 
   dialog({
@@ -552,7 +573,7 @@ function kreditDialog(f, daten) {
     inhalt: [
       h('div', { class: 'feld-paar' }, art.feld, name.feld), gruppe.feld, gruppenListe,
       h('div', { class: 'feld-paar' }, zins.feld, ende.feld),
-      startFeld, bausparFeld, zwischenFeld,
+      startFeld, bausparFeld, zwischenFeld, zahlungFeld,
       raten.feld, sonder.feld, entgeltFeld, zulageFeld, notiz.feld,
     ],
     zusatz: f && {
@@ -605,6 +626,9 @@ function kreditDialog(f, daten) {
           guthabenzinsProzent: parseProzent(gZins.input.value || '0', 'Guthabenzins'),
           sparIds: spar.ids(),
           staende: f?.art === 'bausparvertrag' ? f.staende ?? [] : [],
+          abloesungAm: abloesung.input.value || null,
+          kontoId: abloesung.input.value ? kontoWahl.select.value : null,
+          kategorieId: abloesung.input.value ? katWahl.select.value : null,
         });
       } else {
         Object.assign(eingabeDaten, { kreditId: kreditWahl.select.value, bausparId: bausparWahl.select.value, kontoId: kontoWahl.select.value, kategorieId: katWahl.select.value });
