@@ -1977,7 +1977,9 @@ li.wisch-aktiv.wisch-bereit::before { opacity: 1; }
 /* D269: Klammer „Finanzierung“ (z. B. Haus) – Kopf mit Monatsrate und Restschuld gesamt */
 .finanzierung-gruppen { display: grid; gap: 14px; }
 .finanzierung-gruppe-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: 4px 0 8px; }
-/* D280: Werte rechtsbündig; rechter Rand = Breite der ▲/▼, damit „Restschuld heute“ über den Beträgen der Bausteine steht */
-.finanzierung-gruppe-werte { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; margin-left: auto; text-align: right; padding-right: var(--pfeile-breite, 74px); }
-@media (max-width: 767px) { .finanzierung-gruppe-werte { --pfeile-breite: 72px; } } /* Handy: kleinerer Abstand in der Kopfzeile */
+/* D280/D281: Werte ganz rechts – „Restschuld heute“ endet bündig mit den Beträgen der Bausteine */
+.finanzierung-gruppe-werte { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; margin-left: auto; text-align: right; padding-right: 4px; }
+/* D281: Beträge ganz rechts mit fester Breite, damit die ▲/▼ davor in jeder Zeile gleich stehen */
+.finanzierung .vertrag-kosten { min-width: 8.5em; text-align: right; }
+@media (max-width: 767px) { .finanzierung .vertrag-kosten { min-width: 7.5em; } }
 .finanzierung-gruppe-name { font-size: .95rem; margin: 4px 0 6px; color: var(--text-2); }

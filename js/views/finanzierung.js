@@ -7,7 +7,7 @@
 // D276: Zinsen der Zwischenfinanzierung berechnet die App selbst (keine wiederkehrende Buchung mehr).
 // D277: Zwischenfinanzierung mit Monatstabelle und Sondertilgungen. D278: wiederkehrende Zahlungen per Suchfeld wählen.
 // D279: Reihenfolge per ▲/▼, Umschalter „Bausteine · Belastung“ (monatliche Belastung aller Bausteine).
-// D280: Kürzel je Baustein (Spaltenkopf der Belastung), ▲/▼ ganz rechts, Gruppenkopf rechtsbündig.
+// D280: Kürzel je Baustein (Spaltenkopf der Belastung). D281: Kürzel bis 10 Zeichen, ▲/▼ vor den Beträgen, Beträge ganz rechts.
 
 import { h } from '../dom.js';
 import * as db from '../db.js';
@@ -47,11 +47,10 @@ export function finanzierungBereich(daten) {
     const zeilen = h('ul', { class: 'vertrag-liste' }, g.bausteine.map(({ f, plan }) => h('li', {}, zeile(f, plan))));
     if (!g.name) return mitNamen ? h('div', { class: 'finanzierung-gruppe' }, h('h3', { class: 'finanzierung-gruppe-name' }, 'Ohne Finanzierung'), zeilen) : zeilen;
     return h('div', { class: 'finanzierung-gruppe' },
-      // D280: Name links; Anzahl, Belastung des Monats (wie in der Belastungsliste) und Restschuld rechtsbündig
+      // D280/D281: Name links; Belastung des Monats (wie in der Belastungsliste) und Restschuld ganz rechts
       h('div', { class: 'finanzierung-gruppe-kopf' },
         h('strong', { class: 'finanzierung-gruppe-titel' }, g.name),
         h('span', { class: 'finanzierung-gruppe-werte' },
-          h('span', { class: 'gedaempft' }, `${g.bausteine.length} ${g.bausteine.length === 1 ? 'Baustein' : 'Bausteine'}`),
           h('span', {}, `Belastung ${MONATSNAMEN[Number(heute.slice(5, 7)) - 1]} `, h('strong', {}, formatEuro(g.rateCent))),
           h('span', {}, 'Restschuld heute ', h('strong', { class: 'betrag' }, formatEuro(g.restschuldHeuteCent))))),
       zeilen);
@@ -374,8 +373,8 @@ function aufklappZeile(f, betrag, inhalt) {
     h('summary', { class: 'vertrag-kopf' },
       // D275: Kopfzeile nur mit Name und aktuellem Stand (Zinssätze, Termine und Hinweise stehen darunter bzw. unter „Bearbeiten“)
       h('span', { class: 'vertrag-name' }, h('strong', {}, f.name)),
-      h('span', { class: 'betrag annahme vertrag-kosten' }, betrag),
-      h('span', { class: 'vertrag-stand reihenfolge-platz' }, reihenfolgeKnoepfe(f))), // D279, D280: ganz rechts, immer gleich ausgerichtet
+      h('span', { class: 'vertrag-stand reihenfolge-platz' }, reihenfolgeKnoepfe(f)), // D279, D281: vor dem Betrag, gleich ausgerichtet
+      h('span', { class: 'betrag annahme vertrag-kosten' }, betrag)), // D281: Betrag ganz rechts (feste Breite)
     h('div', { class: 'vertrag-inhalt' }, ...inhalt));
   d.addEventListener('toggle', () => { if (d.open) offen.add(f.id); else offen.delete(f.id); });
   return d;
@@ -546,7 +545,7 @@ function zwischenZeile(f, p, daten, heute) {
 function kreditDialog(f, daten) {
   const art = auswahl({ label: 'Art', optionen: Object.entries(ART_TEXT).map(([wert, text]) => ({ wert, text })), wert: f?.art ?? 'annuitaet' });
   const name = eingabe({ label: 'Name', value: f?.name ?? '', placeholder: 'z. B. Hauskredit', maxlength: 60, autofocus: !f || undefined });
-  const kuerzel = eingabe({ label: 'Kürzel', value: f?.kuerzel ?? '', placeholder: 'z. B. HK', maxlength: 6, hilfe: 'Höchstens 6 Zeichen – Spaltenüberschrift in der Belastung.' }); // D280
+  const kuerzel = eingabe({ label: 'Kürzel', value: f?.kuerzel ?? '', placeholder: 'z. B. HK', maxlength: 10, hilfe: 'Höchstens 10 Zeichen – Spaltenüberschrift in der Belastung.' }); // D280, D281
   // D269: Klammer „Finanzierung“ – vorhandene Namen zur Auswahl
   const gruppenNamen = [...new Set((daten.finanzierungen ?? []).map((x) => x.gruppe).filter(Boolean))].sort();
   const gruppe = eingabe({ label: 'Gehört zu Finanzierung (optional)', value: f?.gruppe ?? '', placeholder: 'z. B. Haus', maxlength: 40, list: 'finanzierung-gruppen',

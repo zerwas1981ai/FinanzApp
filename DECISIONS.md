@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D280 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v173
+**Stand:** D281 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v174
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -60,6 +60,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Wiederkehrende Zahlungen im Baustein-Dialog per Suchfeld wählen; gewählte stehen darüber mit × (D278)
 - Reihenfolge der Bausteine per ▲/▼ (innerhalb der Finanzierung); Umschalter „Bausteine · Belastung“ mit monatlicher Belastung aller Bausteine (D279)
 - Pflicht-Kürzel je Baustein (≤ 6 Zeichen, eindeutig) als Spaltenkopf der Belastung; Belastung im Gruppenkopf = Belastungsliste; ▲/▼ ganz rechts, Gruppenkopf rechtsbündig (D280)
+- Kürzel bis 10 Zeichen; Gruppenkopf ohne Anzahl; ▲/▼ vor den Beträgen (gleich ausgerichtet), Beträge ganz rechts (D281)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3425,3 +3426,10 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   Buchungsbeträge. Jetzt heißt er „Belastung <Monat>“ und ist genau die Zeile des laufenden Monats der Belastungsliste.
 - **Ausrichtung:** ▲/▼ stehen ganz rechts in jeder Kopfzeile (immer gleich ausgerichtet), der Betrag links davon.
   Gruppenkopf: Name links, „n Bausteine · Belastung · Restschuld heute“ rechtsbündig über den Beträgen.
+
+## D281 – Kürzel bis 10 Zeichen, Beträge ganz rechts
+*Wunsch des Nutzers, 04.12.2026 (ändert D280)*
+- Kürzel: höchstens **10** Zeichen (statt 6); die Vorbelegung aus D280 bleibt.
+- Gruppenkopf ohne „n Bausteine“: Name links, Belastung des Monats und Restschuld heute ganz rechts.
+- Kopfzeile der Bausteine: ▲/▼ **vor** dem Betrag; der Betrag steht ganz rechts in einer festen Breite (8,5 em, am Handy
+  7,5 em), dadurch stehen die Pfeile in jeder Zeile an derselben Stelle und die Beträge bündig mit der Restschuld im Gruppenkopf.

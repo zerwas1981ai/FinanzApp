@@ -9,7 +9,7 @@
 // (am Monatsletzten, zuletzt am Zuteilungstag) als geplante Ausgaben in die Prognose ein – keine wiederkehrende Buchung mehr.
 // D277: Sondertilgungen der Zwischenfinanzierung (wiederkehrende Buchungen) senken Restschuld, Zinsen und Differenz.
 // D279: Reihenfolge der Bausteine per ▲/▼ (Feld reihenfolge, ab Datenversion 35); Belastung je Monat über alle Bausteine.
-// D280: Pflichtfeld kuerzel (höchstens 6 Zeichen, eindeutig; ab Datenversion 36); Belastung der Klammer = Belastungsliste.
+// D280: Pflichtfeld kuerzel (eindeutig; ab Datenversion 36); Belastung der Klammer = Belastungsliste. D281: höchstens 10 Zeichen.
 // Reine Funktionen ohne Datenbank – mit `npm test` geprüft.
 //
 // Datensatz in der Sammlung "finanzierungen" (Datenversion 31, ab 32 mit gruppe, Entgelt und Zulage):
@@ -227,10 +227,10 @@ export function baueFinanzierung(eingabe, { finanzierungen = [], alt = null, jet
   const name = (eingabe.name ?? '').trim();
   if (!name) throw new Error('Bitte einen Namen eingeben, z. B. „Hauskredit“.');
   if (finanzierungen.some((x) => x.id !== alt?.id && x.name.toLowerCase() === name.toLowerCase())) throw new Error(`„${name}“ gibt es schon.`);
-  // D280: Kürzel für die Spalten der Belastung – Pflicht, höchstens 6 Zeichen, eindeutig
+  // D280: Kürzel für die Spalten der Belastung – Pflicht, eindeutig; D281: höchstens 10 Zeichen
   const kuerzel = (eingabe.kuerzel ?? '').trim();
-  if (!kuerzel) throw new Error('Bitte ein Kürzel eingeben (höchstens 6 Zeichen), z. B. „HK“.');
-  if ([...kuerzel].length > 6) throw new Error('Das Kürzel darf höchstens 6 Zeichen haben.');
+  if (!kuerzel) throw new Error('Bitte ein Kürzel eingeben (höchstens 10 Zeichen), z. B. „HK“.');
+  if ([...kuerzel].length > 10) throw new Error('Das Kürzel darf höchstens 10 Zeichen haben.');
   if (finanzierungen.some((x) => x.id !== alt?.id && (x.kuerzel ?? '').toLowerCase() === kuerzel.toLowerCase())) throw new Error(`Das Kürzel „${kuerzel}“ gibt es schon.`);
   const art = eingabe.art ?? 'annuitaet';
   if (!ART_TEXT[art]) throw new Error('Bitte die Art wählen.');

@@ -518,10 +518,11 @@ test('D279: Belastung je Monat – alle Zahlungen je Baustein, ab dem laufenden 
 
 /* ---------- D280: Kürzel, Belastung der Klammer ---------- */
 
-test('D280: Kürzel ist Pflicht, höchstens 6 Zeichen und eindeutig; Migration belegt es vor', () => {
+test('D280/D281: Kürzel ist Pflicht, höchstens 10 Zeichen und eindeutig; Migration belegt es vor', () => {
   assert.equal(baueFinanzierung({ ...kredit, kuerzel: ' HK ' }).kuerzel, 'HK');
   assert.throws(() => baueFinanzierung({ ...kredit, kuerzel: '' }), /Kürzel/);
-  assert.throws(() => baueFinanzierung({ ...kredit, kuerzel: 'ABCDEFG' }), /höchstens 6/);
+  assert.equal(baueFinanzierung({ ...kredit, kuerzel: 'ABCDEFGHIJ' }).kuerzel, 'ABCDEFGHIJ');
+  assert.throws(() => baueFinanzierung({ ...kredit, kuerzel: 'ABCDEFGHIJK' }), /höchstens 10/);
   assert.throws(() => baueFinanzierung({ ...kredit, id: 'neu', name: 'Anders', kuerzel: 'tk' }, { finanzierungen: [kredit] }), /gibt es schon/);
   assert.ok(baueFinanzierung({ ...kredit }, { finanzierungen: [kredit], alt: kredit }), 'eigenes Kürzel beim Bearbeiten');
   const { daten } = migriereDaten({ version: 35, finanzierungen: [
