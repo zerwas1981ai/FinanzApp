@@ -11,8 +11,9 @@
 //   notiz, erstelltAm, geaendertAm, testdaten? }
 //
 // Rechenweg (wie bei Banken üblich, 30/360): Jeden Monat Zins = Restschuld × Sollzins ÷ 12, auf Cent gerundet.
-// Von der Rate geht zuerst der Zins ab, der Rest ist Tilgung; Sondertilgungen tilgen ganz. Ein Stand gilt als
-// „nach der Rate dieses Monats“; gerechnet wird ab dem Folgemonat. Zahlungen sind die echten Buchungen der
+// Von der Rate geht zuerst der Zins ab, der Rest ist Tilgung; Sondertilgungen tilgen ganz. Ein Stand gilt
+// genau an seinem Datum: Kommt im selben Monat danach noch eine Rate, wird dieser Monat (mit Zins) noch gerechnet,
+// sonst geht es mit dem Folgemonat los (D267 – vorher landete die spätere Rate doppelt im Folgemonat). Zahlungen sind die echten Buchungen der
 // verknüpften wiederkehrenden Buchungen und – wo noch nicht gebucht – deren Termine (auch künftige).
 
 import { termine, erledigteTermine, monatsende, plusMonate, wirksam } from './termine.js';
@@ -64,7 +65,7 @@ function plusTageText(iso) {
  * daten: { wiederkehrend, buchungen }; heute "JJJJ-MM-TT".
  * Ergebnis: {
  *   monate: [{ monat, zinsCent, rateCent, tilgungCent, sondertilgungCent, restschuldCent, vergangen,
- *              bank?: { restschuldCent, abweichungCent } }],
+ *              bank?: { restschuldCent (laut Bank), gerechnetCent, abweichungCent } }],
  *   jahre: [{ jahr, zinsCent, rateCent, tilgungCent, sondertilgungCent, restschuldCent, monate }],
  *   start: { datum, restschuldCent }, endeMonat, restschuldAmEndeCent, abbezahltMonat (null | "JJJJ-MM"),
  *   restschuldJetztCent (Ende des laufenden Monats), dieserMonat,
@@ -80,22 +81,32 @@ export function tilgungsplan(f, daten, heute) {
   const { liste, fehlend } = zahlungen(f, daten, start.datum, monatsende(f.endeAm));
   const nachEnde = zahlungen(f, daten, monatsende(f.endeAm), monatsende(`${plusMonate(endeMonat, 24)}-01`)).liste.length;
 
-  // Zahlungen je Monat; was noch im Monat des Stands liegt, zählt zum Folgemonat
+  // Zahlungen je Monat (jede in ihrem eigenen Monat; vor dem Startpunkt liegt keine – zahlungen() beginnt danach)
   const jeMonat = new Map();
   for (const z of liste) {
-    const monat = z.datum.slice(0, 7) <= startMonat ? plusMonate(startMonat, 1) : z.datum.slice(0, 7);
-    const x = jeMonat.get(monat) ?? { rate: 0, sonder: 0 };
+    const monat = z.datum.slice(0, 7);
+    const x = jeMonat.get(monat) ?? { rate: 0, sonder: 0, letzte: '' };
     if (z.art === 'rate') x.rate += z.cent; else x.sonder += z.cent;
+    if (z.datum > x.letzte) x.letzte = z.datum;
     jeMonat.set(monat, x);
   }
   const bankJeMonat = new Map(staende.slice(1).map((s) => [s.datum.slice(0, 7), s]));
+  // D267: Kommt nach dem Startpunkt im selben Monat noch eine Zahlung, beginnt die Rechnung mit diesem Monat
+  const ersterMonat = jeMonat.has(startMonat) ? startMonat : plusMonate(startMonat, 1);
 
   const dieserMonat = heute.slice(0, 7);
   const monate = [];
   let rest = start.restschuldCent;
   let abbezahltMonat = null;
-  for (let monat = plusMonate(startMonat, 1); monat <= endeMonat; monat = plusMonate(monat, 1)) {
-    const zahl = jeMonat.get(monat) ?? { rate: 0, sonder: 0 };
+  for (let monat = ersterMonat; monat <= endeMonat; monat = plusMonate(monat, 1)) {
+    const zahl = jeMonat.get(monat) ?? { rate: 0, sonder: 0, letzte: '' };
+    // D267: Stand laut Bank vor der letzten Zahlung des Monats → zuerst abgleichen, dann den Monat rechnen
+    const bank = bankJeMonat.get(monat);
+    let abgleich = null;
+    if (bank && zahl.letzte > bank.datum) {
+      abgleich = { restschuldCent: bank.restschuldCent, gerechnetCent: rest, abweichungCent: rest - bank.restschuldCent };
+      rest = bank.restschuldCent;
+    }
     const zinsCent = monatsZins(rest, f.sollzinsProzent);
     let rateCent = zahl.rate;
     let tilgungCent = rateCent - zinsCent;
@@ -105,9 +116,9 @@ export function tilgungsplan(f, daten, heute) {
     if (sondertilgungCent > rest - tilgungCent) sondertilgungCent = Math.max(0, rest - tilgungCent);
     rest -= tilgungCent + sondertilgungCent;
     const zeile = { monat, zinsCent, rateCent, tilgungCent, sondertilgungCent, restschuldCent: rest, vergangen: monat < dieserMonat };
-    const bank = bankJeMonat.get(monat);
-    if (bank) {
-      zeile.bank = { restschuldCent: bank.restschuldCent, abweichungCent: rest - bank.restschuldCent };
+    if (abgleich) zeile.bank = abgleich;
+    else if (bank) {
+      zeile.bank = { restschuldCent: bank.restschuldCent, gerechnetCent: rest, abweichungCent: rest - bank.restschuldCent };
       rest = bank.restschuldCent;
       zeile.restschuldCent = rest;
     }

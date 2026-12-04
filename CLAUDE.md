@@ -8,7 +8,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 
 ## Aktueller Stand
 - Alle Grundfunktionen sind fertig und online (GitHub Pages); seitdem Verbesserungsrunden auf Wunsch.
-- Letzte Entscheidung: D266, Cache-Version in sw.js: finanzapp-v159, Datenmodell-Version 31.
+- Letzte Entscheidung: D267, Cache-Version in sw.js: finanzapp-v160, Datenmodell-Version 31.
 - Hausfinanzierung (D265) in 6 Schritten: Schritt 1 (Annuitätendarlehen) fertig; jeden weiteren Schritt vorher mit dem Nutzer besprechen.
 - Tests mit `npm test`, alle grün. `tests/wegweiser.test.js` prüft, ob diese Zeile, der Wegweiser in DECISIONS.md und sw.js zum Code passen.
 - Noch nicht am echten Handy geprüft: Monatswechsel per Wischen (D200), Zurück-Taste schließt Dialoge (D176), Tempo mit vielen Daten;

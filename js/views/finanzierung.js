@@ -79,7 +79,7 @@ function kreditZeile(f, daten, heute) {
     bankStaende.length > 0 && h('div', { class: 'tag-kopf' }, h('span', {}, 'Abgleich mit der Bank')),
     bankStaende.length > 0 && bankTabelle(p),
     h('div', { class: 'knopfreihe' },
-      h('button', { type: 'button', class: 'knopf knopf-klein knopf-primaer', onclick: () => standDialog(f, p) }, 'Stand laut Bank …'),
+      h('button', { type: 'button', class: 'knopf knopf-klein knopf-primaer', onclick: () => standDialog(f, daten, heute) }, 'Stand laut Bank …'),
       h('button', { type: 'button', class: 'knopf knopf-klein', onclick: () => kreditDialog(f, daten) }, 'Bearbeiten')),
   ].filter(Boolean);
 
@@ -114,7 +114,7 @@ function planTabelle(f, p, mitSonder) {
       h('td', {}, formatEuro(m.zinsCent)),
       h('td', { class: m.tilgungCent < 0 ? 'negativ' : '' }, ...tilgung(m.tilgungCent, m.sondertilgungCent)),
       mitSonder && h('td', { class: 'spalte-sonder' }, m.sondertilgungCent ? formatEuro(m.sondertilgungCent) : ''),
-      h('td', {}, m.bank ? h('span', { title: 'Wert laut Bank' }, `🏦 ${formatEuro(m.restschuldCent)}`) : formatEuro(m.restschuldCent))));
+      h('td', {}, m.bank ? h('span', { title: 'Mit dem Stand laut Bank abgeglichen' }, `🏦 ${formatEuro(m.restschuldCent)}`) : formatEuro(m.restschuldCent))));
     const jahresZeile = h('tr', {
       class: 'tilgung-jahr', tabindex: 0, role: 'button', 'aria-expanded': String(auf),
       onclick: () => umschalten(), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); umschalten(); } },
@@ -155,7 +155,7 @@ function bankTabelle(p) {
     return h('tr', {},
       h('td', {}, ...monatZelle(m.monat)),
       h('td', {}, formatEuro(m.bank.restschuldCent)),
-      h('td', {}, formatEuro(m.bank.restschuldCent + ab)),
+      h('td', {}, formatEuro(m.bank.gerechnetCent)),
       h('td', { class: Math.abs(ab) >= 100 ? 'warn-text' : 'gedaempft' }, Math.abs(ab) < 1 ? 'passt genau' : `${ab > 0 ? '+' : '−'}${formatEuro(Math.abs(ab))}`));
   });
   return h('div', { class: 'tabelle-rahmen' }, h('table', { class: 'tabelle' },
@@ -165,21 +165,27 @@ function bankTabelle(p) {
 
 /* =========================== Dialoge =========================== */
 
-/** Neuer Stand laut Bank – zeigt vor dem Speichern, was die App für diesen Monat gerechnet hat */
-function standDialog(f, p) {
-  const datum = eingabe({ label: 'Datum laut Auszug', type: 'date', value: `${p.dieserMonat.slice(0, 4) - 1}-12-31` });
+/** Neuer Stand laut Bank – zeigt vor dem Speichern, was die App für dieses Datum gerechnet hat */
+function standDialog(f, daten, heute) {
+  const datum = eingabe({ label: 'Datum laut Auszug', type: 'date', value: `${Number(heute.slice(0, 4)) - 1}-12-31` });
   const rest = eingabe({ label: 'Restschuld laut Bank', inputmode: 'decimal', class: 'eingabe-betrag', autofocus: true });
   const vergleich = h('p', { class: 'feld-hilfe' });
   const zeige = () => {
-    const m = p.monate.find((x) => x.monat === datum.input.value.slice(0, 7));
-    vergleich.textContent = m ? `Die App hat für Ende ${monatText(m.monat)} ${formatEuro(m.bank ? m.bank.restschuldCent + m.bank.abweichungCent : m.restschuldCent)} gerechnet.` : '';
+    // D267: Was die App genau für dieses Datum rechnet (vor oder nach der Rate dieses Monats)
+    const tag = datum.input.value;
+    const start = (f.staende ?? [])[0];
+    if (!tag || !start || tag.slice(0, 7) <= start.datum.slice(0, 7) || tag > f.endeAm) { vergleich.textContent = ''; return; }
+    const andere = (f.staende ?? []).filter((s) => s.datum.slice(0, 7) !== tag.slice(0, 7));
+    const probe = tilgungsplan({ ...f, staende: [...andere, { datum: tag, restschuldCent: 0 }] }, daten, heute);
+    const m = probe.monate.find((x) => x.monat === tag.slice(0, 7));
+    vergleich.textContent = m?.bank ? `Die App hat für den ${formatDatum(tag)} ${formatEuro(m.bank.gerechnetCent)} gerechnet.` : '';
   };
   datum.input.addEventListener('change', zeige);
   zeige();
   dialog({
     titel: 'Stand laut Bank',
     inhalt: [
-      h('p', { class: 'hinweis' }, 'Z. B. vom Jahresauszug. Gemeint ist die Restschuld nach der Rate in diesem Monat. Ab hier rechnet die App mit dem Bankwert weiter.'),
+      h('p', { class: 'hinweis' }, 'Z. B. vom Jahresauszug: die Restschuld an diesem Datum. Liegt die Rate des Monats danach, verrechnet die App sie noch. Ab hier rechnet die App mit dem Bankwert weiter.'),
       h('div', { class: 'feld-paar' }, datum.feld, rest.feld), vergleich,
     ],
     onSpeichern: async () => {
@@ -234,7 +240,7 @@ function kreditDialog(f, daten) {
     inhalt: [
       name.feld, h('div', { class: 'feld-paar' }, zins.feld, ende.feld),
       h('div', { class: 'feld-paar' }, startDatum.feld, startRest.feld),
-      h('small', { class: 'feld-hilfe' }, 'Startpunkt: am besten die Restschuld vom letzten Jahresauszug (z. B. 31.12.) – gemeint ist der Stand nach der Rate in diesem Monat.'),
+      h('small', { class: 'feld-hilfe' }, 'Startpunkt: am besten die Restschuld vom letzten Jahresauszug (z. B. 31.12.) – mit genau dem Datum vom Auszug. Liegt die Rate des Monats danach, verrechnet die App sie noch.'),
       raten.feld, sonder.feld, notiz.feld,
     ],
     zusatz: f && {

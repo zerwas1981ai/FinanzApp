@@ -78,17 +78,36 @@ test('Stand laut Bank: Abweichung zeigen und mit dem Bankwert weiterrechnen', ()
   const p = tilgungsplan(f, { wiederkehrend: [rate], buchungen: [] }, '2026-03-10');
   const dez = p.monate.find((m) => m.monat === '2026-12');
   const gerechnet = ohne.monate.find((m) => m.monat === '2026-12').restschuldCent;
-  assert.deepEqual(dez.bank, { restschuldCent: 9100000, abweichungCent: gerechnet - 9100000 });
+  assert.deepEqual(dez.bank, { restschuldCent: 9100000, gerechnetCent: gerechnet, abweichungCent: gerechnet - 9100000 });
   assert.equal(dez.restschuldCent, 9100000);
   assert.equal(p.monate.find((m) => m.monat === '2027-01').zinsCent, monatsZins(9100000, 3));
 });
 
-test('Stand mitten im Monat: Zahlungen danach im selben Monat zählen zum Folgemonat', () => {
-  const f = { ...kredit, staende: [{ datum: '2026-01-01', restschuldCent: 10000000 }] };
-  const w = { ...rate, start: '2026-01-15' };
+test('Stand vor der Rate im selben Monat: diese Rate zählt in ihrem Monat mit Zins, nicht doppelt im Folgemonat', () => {
+  const f = { ...kredit, staende: [{ datum: '2025-12-01', restschuldCent: 10000000 }] };
+  const w = { ...rate, start: '2025-12-30' };
   const p = tilgungsplan(f, { wiederkehrend: [w], buchungen: [] }, '2026-03-10');
-  assert.equal(p.monate[0].monat, '2026-02');
-  assert.equal(p.monate[0].rateCent, 200000); // Januar-Rate (15.01.) + Februar-Rate
+  assert.equal(p.monate[0].monat, '2025-12');
+  assert.deepEqual([p.monate[0].rateCent, p.monate[0].zinsCent, p.monate[0].tilgungCent], [100000, 25000, 75000]);
+  assert.equal(p.monate[1].monat, '2026-01');
+  assert.equal(p.monate[1].rateCent, 100000); // nur eine Rate im Januar
+  assert.ok(p.monate.every((m) => m.rateCent === 100000), 'jeden Monat genau eine Rate');
+  // Stand nach der Rate (31.12.): gerechnet wird ab Januar
+  const nach = tilgungsplan({ ...kredit }, { wiederkehrend: [w], buchungen: [] }, '2026-03-10');
+  assert.equal(nach.monate[0].monat, '2026-01');
+  assert.equal(nach.monate[0].rateCent, 100000);
+});
+
+test('Späterer Stand laut Bank vor der Rate des Monats: erst abgleichen, dann die Rate verrechnen', () => {
+  const f = { ...kredit, staende: [...kredit.staende, { datum: '2026-03-01', restschuldCent: 9800000 }] };
+  const w = { ...rate, start: '2026-01-15' };
+  const ohne = tilgungsplan(kredit, { wiederkehrend: [w], buchungen: [] }, '2026-03-10');
+  const p = tilgungsplan(f, { wiederkehrend: [w], buchungen: [] }, '2026-03-10');
+  const mrz = p.monate.find((m) => m.monat === '2026-03');
+  assert.equal(mrz.bank.gerechnetCent, ohne.monate.find((m) => m.monat === '2026-02').restschuldCent);
+  assert.equal(mrz.bank.abweichungCent, mrz.bank.gerechnetCent - 9800000);
+  assert.equal(mrz.zinsCent, monatsZins(9800000, 3));
+  assert.equal(mrz.restschuldCent, 9800000 - (100000 - monatsZins(9800000, 3)));
 });
 
 test('Abbezahlt vor Laufzeitende: letzte Rate nur noch der Rest', () => {
