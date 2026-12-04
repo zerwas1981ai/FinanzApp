@@ -11,7 +11,7 @@ import { formatEuro, formatDatum, formatMonat, heuteIso, parseEuro, centZuEingab
 import { dialog, frage, toast, eingabe, auswahl, datenGeaendert, kurzLang } from '../ui.js';
 import { annahmeTitel, betragAm } from '../prognose.js';
 import {
-  ART_TEXT, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere, endeBis, zwischenVorschlaege, mitNeuemBetrag,
+  ART_TEXT, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere, sparEndeVorschlag, zwischenVorschlaege, mitNeuemBetrag,
 } from '../finanzierung.js';
 import { sortiereKonten } from '../konten.js';
 
@@ -315,8 +315,7 @@ function aufklappZeile(f, untertitel, mitte, rechts, inhalt) {
 function bausparZeile(f, p, daten, heute) {
   const angabe = angabeZeile;
   const sp = p.spar;
-  const sparW = (daten.wiederkehrend ?? []).find((w) => w.id === (f.sparIds ?? [])[0]);
-  const sparEnde = (f.sparIds ?? []).length === 1 ? endeBis(sparW, f.zuteilungAm) : null;
+  const sparEnde = sparEndeVorschlag(f, daten); // D272
   const darlehensEnde = p.darlehen ? endeVorschlag(p.darlehenF, p.darlehen, daten) : null;
   const angaben = [
     angabe('Art', `Bausparvertrag · Bausparsumme ${formatEuro(f.bausparsummeCent)}` + (f.bewertungszahl != null ? ` · Bewertungszahl ${String(f.bewertungszahl).replace('.', ',')}` : '')),

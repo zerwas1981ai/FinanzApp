@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   monatsZins, zahlungen, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere,
-  sparplan, bausparPlan, zwischenPlan, zwischenVorschlaege, abgeleiteteZahlungen, endeBis, mitNeuemBetrag,
+  sparplan, bausparPlan, zwischenPlan, zwischenVorschlaege, abgeleiteteZahlungen, endeBis, mitNeuemBetrag, sparEndeVorschlag,
 } from '../js/finanzierung.js';
 import { termine } from '../js/termine.js';
 import { migriereDaten, DATENMODELL_VERSION } from '../js/migrationen.js';
@@ -390,4 +390,22 @@ test('D271: Ablösung prüfen – nach der Zuteilung, mit Konto und Kategorie', 
   assert.throws(() => baueFinanzierung({ ...mitAbloesung, name: 'B', abloesungAm: '2032-10-31' }), /nach der Zuteilung/);
   assert.throws(() => baueFinanzierung({ ...mitAbloesung, name: 'B', kontoId: '' }), /Konto/);
   assert.throws(() => baueFinanzierung({ ...mitAbloesung, name: 'B', kategorieId: null }), /Kategorie/);
+});
+
+/* ---------- D272: eine wiederkehrende Buchung für Sparrate und Darlehensrate ---------- */
+
+test('D272: Kein Vorschlag „Sparrate endet“, wenn dieselbe Buchung danach als Darlehensrate weiterläuft', () => {
+  assert.equal(sparEndeVorschlag(bsv3, daten3).termin, '2032-11-10', 'getrennte Sparrate: Vorschlag wie bisher');
+  // Eine Buchung mit Stufe ab Zuteilung (Sparrate → Darlehensrate), nur als Sparrate verknüpft
+  const beides = { ...spar3, stufen: [...spar3.stufen, { ab: '2032-12-10', betragCent: 45000 }] };
+  const daten = { wiederkehrend: [rate, beides], buchungen: [] };
+  assert.equal(sparEndeVorschlag(bsv3, daten), null);
+  // … oder zusätzlich als Darlehensrate verknüpft
+  const b = { ...bsv3, ratenIds: ['w-spar3'] };
+  assert.equal(sparEndeVorschlag(b, { wiederkehrend: [rate, spar3], buchungen: [] }), null);
+  const p = bausparPlan(b, daten, '2026-03-10');
+  assert.equal(p.darlehen.monate[0].rateCent, 45000, 'ab Zuteilung zählt sie als Darlehensrate');
+  // Monatsrate der Gruppe zählt sie nur einmal
+  const [haus] = gruppiere([b], daten, '2026-03-10');
+  assert.equal(haus.rateCent, 30000);
 });

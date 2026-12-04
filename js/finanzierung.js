@@ -365,6 +365,17 @@ export function mitEndeDerRate(v) {
   return neu;
 }
 
+/**
+ * D272: Vorschlag „Sparrate endet mit der Zuteilung“ – aber nicht, wenn dieselbe wiederkehrende Buchung danach als
+ * Darlehensrate weiterläuft (auch als Rate verknüpft oder mit einer Betragsstufe nach der Zuteilung).
+ */
+export function sparEndeVorschlag(b, { wiederkehrend = [] }) {
+  if ((b.sparIds ?? []).length !== 1) return null;
+  const w = wiederkehrend.find((x) => x.id === b.sparIds[0]);
+  if (!w || (b.ratenIds ?? []).includes(w.id) || (w.stufen ?? []).some((x) => x.ab > b.zuteilungAm)) return null;
+  return endeBis(w, b.zuteilungAm);
+}
+
 /** D270: neue Betragsstufe ab einem Datum (spätere Stufen entfallen) – für „Betrag anpassen“ */
 export function mitNeuemBetrag(w, ab, betragCent) {
   const stufen = [...(w.stufen ?? []).filter((x) => x.ab < ab), { ab, betragCent }];
@@ -590,7 +601,7 @@ export function gruppiere(finanzierungen, daten, heute) {
     const g = gruppen.get(name) ?? { name, bausteine: [], restschuldHeuteCent: 0, rateCent: 0 };
     g.bausteine.push({ f, plan });
     g.restschuldHeuteCent += Math.max(0, plan.restschuldHeuteCent ?? 0);
-    for (const id of [...(f.ratenIds ?? []), ...(f.sparIds ?? [])]) {
+    for (const id of new Set([...(f.ratenIds ?? []), ...(f.sparIds ?? [])])) { // D272: eine Buchung für Spar- und Darlehensrate nur einmal
       const w = (daten.wiederkehrend ?? []).find((x) => x.id === id);
       if (laeuft(w)) g.rateCent += betragAm(w.stufen, heute);
     }

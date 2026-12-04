@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D271 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v164
+**Stand:** D272 · Datenmodell 34 · DB-Struktur 14 · Cache finanzapp-v165
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -51,6 +51,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Hausfinanzierung, Schritt 2: Bauspardarlehen (bis abbezahlt, Jahresentgelt, Zulage), Klammer „Finanzierung“ wie „Haus“ mit Gesamtsummen, Vorschlag „Ende der Rate eintragen“ (D269)
 - Hausfinanzierung, Schritt 3+4: Bausparvertrag (Ansparphase mit Guthabenzins → Bauspardarlehen) und Zwischenfinanzierung (Betrag = Restschuld des Kredits, nur Zinsen, Differenz bei Ablösung automatisch als geplante Ausgabe); Vertragszinsen inkl. Guthabenzins sind die erlaubten Prozentzahlen (D270)
 - Vorzeitige Ablösung des Bauspardarlehens (Bausparvertrag): nach der Rate des Monats die Restschuld als berechnete Einmalzahlung in der Prognose, Konto/Kategorie wählbar; Rate endet per Vorschlag (D271)
+- Kein Vorschlag „Sparrate endet mit der Zuteilung“, wenn dieselbe wiederkehrende Buchung danach als Darlehensrate weiterläuft (D272)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3328,3 +3329,11 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - **Vorschlag**: Die Darlehensrate endet mit der letzten Zahlung bis zum Ablösetag – eingetragen erst nach einem Klick.
 - Den genauen Ablösebetrag nennt die Bausparkasse; Abweichungen (z. B. Zinstage) gleicht ein Stand laut Bank aus.
 - Datenversion 34 (`abloesungAm`).
+
+## D272 – Fehler: Vorschlag „Sparrate endet“ beendete auch die Darlehensrate
+*Vom Nutzer gemeldet, 04.12.2026*
+- Ist Sparrate und spätere Darlehensrate **eine** wiederkehrende Buchung (Betragsstufe ab Zuteilung), setzte der Vorschlag
+  „Ende eintragen“ das Ende zur Zuteilung – die Darlehensrate danach fiel weg.
+- Jetzt erscheint der Vorschlag nicht, wenn die Buchung auch als Darlehensrate verknüpft ist oder eine Betragsstufe nach der
+  Zuteilung hat (`sparEndeVorschlag`). Die Monatsrate der Gruppe zählt eine solche Buchung nur einmal.
+- Wiederherstellen: Annahmen → Wiederkehrend → Buchung öffnen → „Letzter Termin“ leeren → Speichern.
