@@ -52,7 +52,8 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
   D271: Bausparvertrag optional mit „ablösen am“ (nach der Zuteilung) samt Konto und Kategorie; die Restschuld nach der Rate des
   Monats erscheint als berechnete geplante Ausgabe, die Rate endet per Vorschlag.
   D279: Reihenfolge der Bausteine per ▲/▼ (Feld reihenfolge); Umschalter „Bausteine · Belastung“: je Monat (ab heute bis zur
-  letzten Zahlung) was je Baustein abgeht, plus Gesamt.
+  letzten Zahlung) was je Baustein abgeht, plus Gesamt. D280: Pflicht-Kürzel (≤ 6 Zeichen, eindeutig) als Spaltenkopf;
+  Gruppenkopf zeigt die Belastung des laufenden Monats aus derselben Rechnung.
 - Wiederkehrende Buchung: Intervall (wöchentlich/zweiwöchentlich/monatlich/vierteljährlich/halbjährlich/jährlich, D197, D245),
   Tag im Monat (wie erster Termin, Beginn = 1. (D246), Mitte = 15., 3 Tage vor Monatsende, Monatsletzter; D245), Start, optional Ende, Wertänderungen ab Datum, feste Abweichung je
   Kalendermonat (jedes Jahr, D94), einzelne Monate überspringen oder verschieben;

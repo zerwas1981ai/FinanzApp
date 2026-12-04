@@ -23,7 +23,7 @@
 import { neueKategorie, INVESTITIONEN_UNTER, BARGELD_UNTER } from './startdaten.js';
 import { startReihenfolge } from './konten.js';
 
-export const DATENMODELL_VERSION = 35;
+export const DATENMODELL_VERSION = 36;
 
 /** Standard-Schwellen für Budgethinweise (in den Stammdaten änderbar) */
 export const STANDARD_EINSTELLUNGEN = Object.freeze({ id: 'hinweise', monate: 3, prozent: 10 });
@@ -409,6 +409,22 @@ export const MIGRATIONEN = [
     migriere(daten) {
       const sortiert = [...(daten.finanzierungen ?? [])].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'de', { sensitivity: 'base' }));
       sortiert.forEach((f, n) => { f.reihenfolge ??= n; });
+      return daten;
+    },
+  },
+  {
+    nach: 36,
+    beschreibung: 'Kürzel je Finanzierungs-Baustein (D280): vorbelegt mit den ersten Zeichen des Namens, eindeutig; änderbar unter „Bearbeiten“.',
+    migriere(daten) {
+      const vergeben = new Set((daten.finanzierungen ?? []).map((f) => (f.kuerzel ?? '').toLowerCase()).filter(Boolean));
+      for (const f of daten.finanzierungen ?? []) {
+        if (f.kuerzel) continue;
+        const basis = [...(f.name ?? 'B').replace(/\s+/g, '')].slice(0, 6).join('') || 'B';
+        let k = basis;
+        for (let n = 2; vergeben.has(k.toLowerCase()); n++) k = [...basis].slice(0, 6 - String(n).length).join('') + n;
+        vergeben.add(k.toLowerCase());
+        f.kuerzel = k;
+      }
       return daten;
     },
   },

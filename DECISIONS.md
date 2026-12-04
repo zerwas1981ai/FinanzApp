@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D279 · Datenmodell 35 · DB-Struktur 14 · Cache finanzapp-v172
+**Stand:** D280 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v173
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -59,6 +59,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Zwischenfinanzierung: Sondertilgungen (wiederkehrende Buchungen) senken Restschuld, Zinsen und Differenz; Angaben nur Betrag, Zeitraum, Ablösung, Differenz, darunter die Monatstabelle (D277)
 - Wiederkehrende Zahlungen im Baustein-Dialog per Suchfeld wählen; gewählte stehen darüber mit × (D278)
 - Reihenfolge der Bausteine per ▲/▼ (innerhalb der Finanzierung); Umschalter „Bausteine · Belastung“ mit monatlicher Belastung aller Bausteine (D279)
+- Pflicht-Kürzel je Baustein (≤ 6 Zeichen, eindeutig) als Spaltenkopf der Belastung; Belastung im Gruppenkopf = Belastungsliste; ▲/▼ ganz rechts, Gruppenkopf rechtsbündig (D280)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3413,3 +3414,14 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   (in der Reihenfolge) und „Gesamt“. Gezählt wird alles, was abgeht: Raten, Sparraten, berechnete Zinsen (D276),
   Sondertilgungen, Differenz- (D270) und Restzahlungen (D271). Zulage und Jahresentgelt laufen nicht über die Konten und
   zählen nicht. Alle Monate untereinander (ohne Jahressummen) – so gewünscht.
+
+## D280 – Kürzel, Belastung im Gruppenkopf, Ausrichtung
+*Wunsch bzw. Meldung des Nutzers, 04.12.2026*
+- **Kürzel** je Baustein: Pflicht, höchstens 6 Zeichen, eindeutig (Groß/klein egal); Spaltenüberschrift der Belastung
+  (voller Name als Tooltip). Datenversion 36: vorhandene Bausteine bekommen die ersten 6 Zeichen des Namens (ohne
+  Leerzeichen, bei Gleichstand mit Ziffer, z. B. „Bausp2“) – änderbar unter „Bearbeiten“.
+- **Fehler „Monatsrate passt nicht“:** Der Gruppenkopf zählte die Beträge der verknüpften wiederkehrenden Buchungen – auch
+  von Bausteinen, die schon vorbei oder abbezahlt sind, ohne Sondertilgungen, Einmalzahlungen und echte (abweichende)
+  Buchungsbeträge. Jetzt heißt er „Belastung <Monat>“ und ist genau die Zeile des laufenden Monats der Belastungsliste.
+- **Ausrichtung:** ▲/▼ stehen ganz rechts in jeder Kopfzeile (immer gleich ausgerichtet), der Betrag links davon.
+  Gruppenkopf: Name links, „n Bausteine · Belastung · Restschuld heute“ rechtsbündig über den Beträgen.

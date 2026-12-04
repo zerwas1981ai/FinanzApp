@@ -12,7 +12,7 @@ import { migriereDaten, DATENMODELL_VERSION } from '../js/migrationen.js';
 const rate = { id: 'w-rate', art: 'ausgabe', kontoId: 'k1', start: '2026-01-01', intervall: 'monatlich', tagRegel: 'datum', stufen: [{ ab: '2026-01-01', betragCent: 100000 }] };
 const sonder = { id: 'w-sonder', art: 'ausgabe', kontoId: 'k1', start: '2026-12-15', intervall: 'jaehrlich', tagRegel: 'datum', stufen: [{ ab: '2026-12-15', betragCent: 500000 }] };
 const kredit = {
-  id: 'f1', art: 'annuitaet', name: 'Testkredit', sollzinsProzent: 3, endeAm: '2029-06-30',
+  id: 'f1', art: 'annuitaet', name: 'Testkredit', kuerzel: 'TK', sollzinsProzent: 3, endeAm: '2029-06-30',
   staende: [{ datum: '2025-12-31', restschuldCent: 10000000 }], ratenIds: ['w-rate'], sondertilgungIds: [],
 };
 
@@ -150,7 +150,7 @@ test('Ausgeschaltete oder fehlende wiederkehrende Buchung; Zahlungen nach Laufze
 });
 
 test('Eingaben prüfen und Datensatz bauen', () => {
-  const ok = { name: ' Hauskredit ', sollzinsProzent: 2.15, endeAm: '2029-06-30', staende: [{ datum: '2025-12-31', restschuldCent: 1 }], ratenIds: ['a', 'a'], sondertilgungIds: ['a', 'b'] };
+  const ok = { name: ' Hauskredit ', kuerzel: 'HK', sollzinsProzent: 2.15, endeAm: '2029-06-30', staende: [{ datum: '2025-12-31', restschuldCent: 1 }], ratenIds: ['a', 'a'], sondertilgungIds: ['a', 'b'] };
   const f = baueFinanzierung(ok, { jetzt: '2026-12-04T10:00:00.000Z' });
   assert.equal(f.name, 'Hauskredit');
   assert.equal(f.art, 'annuitaet');
@@ -170,14 +170,14 @@ test('Eingaben prüfen und Datensatz bauen', () => {
 });
 
 test('Migration auf Version 31 legt die Sammlung „finanzierungen“ an; 32 ergänzt gruppe, Entgelt und Zulage', () => {
-  assert.equal(DATENMODELL_VERSION, 35);
+  assert.equal(DATENMODELL_VERSION, 36);
   const { daten } = migriereDaten({ version: 30, buchungen: [] });
   assert.deepEqual(daten.finanzierungen, []);
   const { daten: d32 } = migriereDaten({ version: 31, finanzierungen: [{ id: 'f', art: 'annuitaet', name: 'K' }] });
   assert.deepEqual(d32.finanzierungen[0], {
     id: 'f', art: 'annuitaet', name: 'K', gruppe: '', entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null,
     bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [],
-    kreditId: null, bausparId: null, kontoId: null, kategorieId: null, abloesungAm: null, reihenfolge: 0,
+    kreditId: null, bausparId: null, kontoId: null, kategorieId: null, abloesungAm: null, reihenfolge: 0, kuerzel: 'K',
   });
 });
 
@@ -185,7 +185,7 @@ test('Migration auf Version 31 legt die Sammlung „finanzierungen“ an; 32 erg
 
 const bsRate = { id: 'w-bs', art: 'ausgabe', kontoId: 'k1', start: '2026-01-15', intervall: 'monatlich', tagRegel: 'datum', stufen: [{ ab: '2026-01-15', betragCent: 50000 }] };
 const bauspar = {
-  id: 'f2', art: 'bauspardarlehen', name: 'Bauspar Test', gruppe: 'Haus', sollzinsProzent: 2.5, endeAm: null,
+  id: 'f2', art: 'bauspardarlehen', name: 'Bauspar Test', kuerzel: 'BS', gruppe: 'Haus', sollzinsProzent: 2.5, endeAm: null,
   staende: [{ datum: '2025-12-31', restschuldCent: 2000000 }], ratenIds: ['w-bs'], sondertilgungIds: [],
   entgeltCent: 2400, entgeltMonat: 1, zulageCent: 7000, zulageMonat: 5,
 };
@@ -244,7 +244,7 @@ test('D269: Klammer „Haus“ – Restschuld heute und Monatsrate zusammen', ()
 });
 
 test('D269: Bauspardarlehen prüfen – Ende optional, Entgelt/Zulage brauchen einen Monat', () => {
-  const ok = { art: 'bauspardarlehen', name: 'BSV 1', sollzinsProzent: 2.5, endeAm: '', staende: [{ datum: '2025-12-31', restschuldCent: 1 }], ratenIds: ['a'], zulageCent: 7000, zulageMonat: 5, gruppe: ' Haus ' };
+  const ok = { art: 'bauspardarlehen', name: 'BSV 1', kuerzel: 'BSV1', sollzinsProzent: 2.5, endeAm: '', staende: [{ datum: '2025-12-31', restschuldCent: 1 }], ratenIds: ['a'], zulageCent: 7000, zulageMonat: 5, gruppe: ' Haus ' };
   const f = baueFinanzierung(ok);
   assert.deepEqual([f.art, f.endeAm, f.zulageCent, f.zulageMonat, f.entgeltCent, f.entgeltMonat, f.gruppe], ['bauspardarlehen', null, 7000, 5, 0, null, 'Haus']);
   assert.throws(() => baueFinanzierung({ ...ok, entgeltCent: 2400 }), /Jahresentgelt: bitte den Monat/);
@@ -258,12 +258,12 @@ const spar3 = { id: 'w-spar3', art: 'ausgabe', kontoId: 'k1', start: '2026-01-10
 const rate3 = { id: 'w-rate3', art: 'ausgabe', kontoId: 'k1', start: '2032-12-15', intervall: 'monatlich', tagRegel: 'datum', stufen: [{ ab: '2032-12-15', betragCent: 45000 }] };
 const zinsW = { id: 'w-zins', art: 'ausgabe', kontoId: 'k1', start: '2029-07-30', intervall: 'monatlich', tagRegel: 'datum', stufen: [{ ab: '2029-07-30', betragCent: 10000 }] };
 const bsv3 = {
-  id: 'f-bsv3', art: 'bausparvertrag', name: 'BSV 3', gruppe: 'Haus', bausparsummeCent: 8100000, bewertungszahl: 34.861, zuteilungAm: '2032-11-30',
+  id: 'f-bsv3', art: 'bausparvertrag', name: 'BSV 3', kuerzel: 'BSV3', gruppe: 'Haus', bausparsummeCent: 8100000, bewertungszahl: 34.861, zuteilungAm: '2032-11-30',
   guthabenStaende: [{ datum: '2025-12-31', guthabenCent: 2000000 }], guthabenzinsProzent: 0.5, entgeltCent: 1200, entgeltMonat: 1,
   sparIds: ['w-spar3'], sollzinsProzent: 2, ratenIds: ['w-rate3'], sondertilgungIds: [], staende: [],
 };
 const grossKredit = { ...kredit, id: 'f-kredit', staende: [{ datum: '2025-12-31', restschuldCent: 15000000 }] };
-const zwischen = { id: 'f-zf', art: 'zwischenfinanzierung', name: 'Zwischen', gruppe: 'Haus', sollzinsProzent: 3.6, kreditId: 'f-kredit', bausparId: 'f-bsv3',
+const zwischen = { id: 'f-zf', art: 'zwischenfinanzierung', name: 'Zwischen', kuerzel: 'ZF', gruppe: 'Haus', sollzinsProzent: 3.6, kreditId: 'f-kredit', bausparId: 'f-bsv3',
   ratenIds: ['w-zins'], kontoId: 'k-tg', kategorieId: 'kat-rate' };
 const alleF = [grossKredit, bsv3, zwischen];
 const daten3 = { wiederkehrend: [rate, spar3, rate3, zinsW], buchungen: [] };
@@ -514,4 +514,27 @@ test('D279: Belastung je Monat – alle Zahlungen je Baustein, ab dem laufenden 
   const bp = bausparPlan(bsv3, daten3, '2026-03-10');
   assert.equal(b.monate.at(-1).monat, bp.darlehen.abbezahltMonat);
   assert.ok(b.monate.every((m) => m.gesamtCent === m.je.reduce((x, c) => x + c, 0)));
+});
+
+/* ---------- D280: Kürzel, Belastung der Klammer ---------- */
+
+test('D280: Kürzel ist Pflicht, höchstens 6 Zeichen und eindeutig; Migration belegt es vor', () => {
+  assert.equal(baueFinanzierung({ ...kredit, kuerzel: ' HK ' }).kuerzel, 'HK');
+  assert.throws(() => baueFinanzierung({ ...kredit, kuerzel: '' }), /Kürzel/);
+  assert.throws(() => baueFinanzierung({ ...kredit, kuerzel: 'ABCDEFG' }), /höchstens 6/);
+  assert.throws(() => baueFinanzierung({ ...kredit, id: 'neu', name: 'Anders', kuerzel: 'tk' }, { finanzierungen: [kredit] }), /gibt es schon/);
+  assert.ok(baueFinanzierung({ ...kredit }, { finanzierungen: [kredit], alt: kredit }), 'eigenes Kürzel beim Bearbeiten');
+  const { daten } = migriereDaten({ version: 35, finanzierungen: [
+    { id: '1', name: 'Bauspardarlehen 1' }, { id: '2', name: 'Bauspardarlehen 2' }, { id: '3', name: 'HK', kuerzel: 'Bauspa' }] });
+  assert.deepEqual(daten.finanzierungen.map((f) => f.kuerzel), ['Bausp2', 'Bausp3', 'Bauspa']);
+});
+
+test('D280: Belastung der Klammer = Zeile des laufenden Monats in der Belastungsliste', () => {
+  // Kredit vorbei, Rate läuft ohne Ende weiter: zählt nicht mehr (vorher schon)
+  const alle = [{ ...grossKredit, gruppe: 'Haus' }, bsv3, zwischen];
+  for (const heute of ['2026-03-10', '2029-12-10', '2032-11-10', '2033-05-10']) {
+    const [haus] = gruppiere(alle, daten3, heute);
+    const zeile = belastung(alle, daten3, heute).monate.find((m) => m.monat === heute.slice(0, 7));
+    assert.equal(haus.rateCent, zeile?.gesamtCent ?? 0, heute);
+  }
 });

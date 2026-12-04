@@ -9,6 +9,7 @@
 // (am Monatsletzten, zuletzt am Zuteilungstag) als geplante Ausgaben in die Prognose ein – keine wiederkehrende Buchung mehr.
 // D277: Sondertilgungen der Zwischenfinanzierung (wiederkehrende Buchungen) senken Restschuld, Zinsen und Differenz.
 // D279: Reihenfolge der Bausteine per ▲/▼ (Feld reihenfolge, ab Datenversion 35); Belastung je Monat über alle Bausteine.
+// D280: Pflichtfeld kuerzel (höchstens 6 Zeichen, eindeutig; ab Datenversion 36); Belastung der Klammer = Belastungsliste.
 // Reine Funktionen ohne Datenbank – mit `npm test` geprüft.
 //
 // Datensatz in der Sammlung "finanzierungen" (Datenversion 31, ab 32 mit gruppe, Entgelt und Zulage):
@@ -226,6 +227,11 @@ export function baueFinanzierung(eingabe, { finanzierungen = [], alt = null, jet
   const name = (eingabe.name ?? '').trim();
   if (!name) throw new Error('Bitte einen Namen eingeben, z. B. „Hauskredit“.');
   if (finanzierungen.some((x) => x.id !== alt?.id && x.name.toLowerCase() === name.toLowerCase())) throw new Error(`„${name}“ gibt es schon.`);
+  // D280: Kürzel für die Spalten der Belastung – Pflicht, höchstens 6 Zeichen, eindeutig
+  const kuerzel = (eingabe.kuerzel ?? '').trim();
+  if (!kuerzel) throw new Error('Bitte ein Kürzel eingeben (höchstens 6 Zeichen), z. B. „HK“.');
+  if ([...kuerzel].length > 6) throw new Error('Das Kürzel darf höchstens 6 Zeichen haben.');
+  if (finanzierungen.some((x) => x.id !== alt?.id && (x.kuerzel ?? '').toLowerCase() === kuerzel.toLowerCase())) throw new Error(`Das Kürzel „${kuerzel}“ gibt es schon.`);
   const art = eingabe.art ?? 'annuitaet';
   if (!ART_TEXT[art]) throw new Error('Bitte die Art wählen.');
   const prozent = (x, text) => {
@@ -302,6 +308,7 @@ export function baueFinanzierung(eingabe, { finanzierungen = [], alt = null, jet
     id: alt?.id ?? crypto.randomUUID(),
     art,
     name,
+    kuerzel,
     gruppe: (eingabe.gruppe ?? '').trim(),
     sollzinsProzent: zins,
     endeAm,
@@ -635,27 +642,21 @@ export function planFuer(f, alle, daten, heute) {
 /**
  * D269: Klammer „Finanzierung“ (z. B. „Haus“): Bausteine mit gleichem Feld gruppe zusammen.
  * Ergebnis: [{ name ('' = ohne Finanzierung), bausteine: [{ f, plan }], restschuldHeuteCent, rateCent }]
- * rateCent = Summe der aktuellen Monatsraten der noch laufenden Bausteine.
+ * rateCent = Belastung im laufenden Monat – D280: genau wie die Belastungsliste (alles, was diesen Monat abgeht).
  */
 export function gruppiere(finanzierungen, daten, heute) {
   const gruppen = new Map();
-  // D270: Monatsrate = aktuelle Beträge der Zahlungen, die gerade laufen (Raten, Zinsen, Sparraten)
-  const laeuft = (w) => w && wirksam(w) && w.start <= heute && (!w.ende || w.ende >= heute);
+  // D280: Belastung des laufenden Monats aus derselben Rechnung wie die Belastungsliste
+  const b = belastung(finanzierungen, daten, heute);
+  const jetzt = b.monate.find((m) => m.monat === heute.slice(0, 7));
+  const diesenMonat = new Map(b.bausteine.map((f, i) => [f.id, jetzt?.je[i] ?? 0]));
   for (const f of finanzierungen) {
     const plan = planFuer(f, finanzierungen, daten, heute);
     const name = f.gruppe ?? '';
     const g = gruppen.get(name) ?? { name, bausteine: [], restschuldHeuteCent: 0, rateCent: 0 };
     g.bausteine.push({ f, plan });
     g.restschuldHeuteCent += Math.max(0, plan.restschuldHeuteCent ?? 0);
-    if (f.art === 'zwischenfinanzierung') { // D276: Zinsen aus der Rechnung, solange sie läuft
-      if (plan.aktiv) g.rateCent += plan.zinsHeuteCent;
-      gruppen.set(name, g);
-      continue;
-    }
-    for (const id of new Set([...(f.ratenIds ?? []), ...(f.sparIds ?? [])])) { // D272: eine Buchung für Spar- und Darlehensrate nur einmal
-      const w = (daten.wiederkehrend ?? []).find((x) => x.id === id);
-      if (laeuft(w)) g.rateCent += betragAm(w.stufen, heute);
-    }
+    g.rateCent += diesenMonat.get(f.id) ?? 0;
     gruppen.set(name, g);
   }
   // Benannte Finanzierungen zuerst (alphabetisch), Bausteine ohne Finanzierung zuletzt

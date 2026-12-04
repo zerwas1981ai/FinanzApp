@@ -241,7 +241,7 @@ export async function ladeTestdaten() {
   let kreditTest = null;
   if (wk.kreditrate) {
     kreditTest = {
-      id: crypto.randomUUID(), art: 'annuitaet', name: 'Hauskredit (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 1.85, endeAm: `${jahr + 2}-06-30`,
+      id: crypto.randomUUID(), art: 'annuitaet', name: 'Hauskredit (Test)', kuerzel: 'HK', gruppe: 'Haus (Test)', sollzinsProzent: 1.85, endeAm: `${jahr + 2}-06-30`,
       entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null,
       staende: [{ datum: plusTage(`${monate[0]}-01`, -1), restschuldCent: 8500000 }],
       ratenIds: [wk.kreditrate.id], sondertilgungIds: wk.sondertilgung ? [wk.sondertilgung.id] : [],
@@ -255,7 +255,7 @@ export async function ladeTestdaten() {
   // D269: Bauspardarlehen ohne festes Ende, mit Jahresentgelt im Januar und Zulage im Mai (erfunden)
   if (wk.bausparrate) {
     await db.speichere('finanzierungen', {
-      id: crypto.randomUUID(), art: 'bauspardarlehen', name: 'Bauspardarlehen (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 2.35, endeAm: null,
+      id: crypto.randomUUID(), art: 'bauspardarlehen', name: 'Bauspardarlehen (Test)', kuerzel: 'BSD', gruppe: 'Haus (Test)', sollzinsProzent: 2.35, endeAm: null,
       entgeltCent: 2400, entgeltMonat: 1, zulageCent: 7000, zulageMonat: 5,
       staende: [{ datum: plusTage(`${monate[0]}-01`, -1), restschuldCent: 1800000 }],
       ratenIds: [wk.bausparrate.id], sondertilgungIds: [],
@@ -267,7 +267,7 @@ export async function ladeTestdaten() {
     const leer = { endeAm: null, entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null, sondertilgungIds: [],
       kreditId: null, bausparId: null, kontoId: null, kategorieId: null, erstelltAm: jetzt, geaendertAm: jetzt, testdaten: true };
     const bsv3 = {
-      ...leer, id: crypto.randomUUID(), art: 'bausparvertrag', name: 'Bausparvertrag 3 (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 2.45,
+      ...leer, id: crypto.randomUUID(), art: 'bausparvertrag', name: 'Bausparvertrag 3 (Test)', kuerzel: 'BSV3', gruppe: 'Haus (Test)', sollzinsProzent: 2.45,
       entgeltCent: 1200, entgeltMonat: 1, staende: [], ratenIds: wk.bausparrate3 ? [wk.bausparrate3.id] : [],
       bausparsummeCent: 5000000, bewertungszahl: 30.5, zuteilungAm: `${jahr + 4}-11-30`,
       guthabenStaende: [{ datum: plusTage(`${monate[0]}-01`, -1), guthabenCent: 800000 }], guthabenzinsProzent: 0.1, sparIds: [wk.sparrate3.id],
@@ -278,7 +278,7 @@ export async function ladeTestdaten() {
     await db.speichere('finanzierungen', bsv3);
     if (kreditTest && wk.zwischenzins) {
       await db.speichere('finanzierungen', {
-        ...leer, id: crypto.randomUUID(), art: 'zwischenfinanzierung', name: 'Zwischenfinanzierung (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 3.9,
+        ...leer, id: crypto.randomUUID(), art: 'zwischenfinanzierung', name: 'Zwischenfinanzierung (Test)', kuerzel: 'ZF', gruppe: 'Haus (Test)', sollzinsProzent: 3.9,
         staende: [], ratenIds: [wk.zwischenzins.id], sondertilgungIds: wk.zwischensonder ? [wk.zwischensonder.id] : [], bausparsummeCent: null, bewertungszahl: null, zuteilungAm: null, guthabenStaende: [], guthabenzinsProzent: null, sparIds: [],
         kreditId: kreditTest.id, bausparId: bsv3.id, kontoId: giro.id, kategorieId: kat('Wohnen', 'Rate Finanzierung'),
         notiz: 'Erfundene Zwischenfinanzierung', reihenfolge: 1,
