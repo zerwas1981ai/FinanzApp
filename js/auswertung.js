@@ -108,6 +108,9 @@ export function filtere(buchungen, filter, { kategorien = [], konten = [], heute
   const kategorienGewaehlt = new Set(filter.kategorieIds);
   const partnerGewaehlt = new Set(filter.partner.map((p) => (p === OHNE_PARTNER ? '' : partnerSchluessel(p))));
 
+  // D263: Belege einer aufgeteilten Buchung hängen am Hauptteil – „ohne Beleg“ gilt für alle Teile gemeinsam
+  const teileMitBeleg = new Set(buchungen.filter((b) => b.aufteilungId && b.belege?.length).map((b) => b.aufteilungId));
+
   const ergebnis = [];
   for (const b of buchungen) {
     if (!istAktiv(b)) continue;
@@ -132,7 +135,7 @@ export function filtere(buchungen, filter, { kategorien = [], konten = [], heute
     if (status.size && !status.has(b.status)) continue;
     if (filter.betragMin != null && b.betragCent < filter.betragMin) continue;
     if (filter.betragMax != null && b.betragCent > filter.betragMax) continue;
-    if (filter.ohneBeleg && b.belege?.length) continue;
+    if (filter.ohneBeleg && (b.belege?.length || teileMitBeleg.has(b.aufteilungId))) continue;
 
     if (partnerGewaehlt.size) {
       // Umbuchungen haben keinen Empfänger/Absender und fallen bei diesem Filter weg

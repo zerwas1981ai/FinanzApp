@@ -12,7 +12,7 @@ import {
   zuordnungsKandidaten, fristText, FRIST_EINHEITEN, KUENDIGUNG_ZUM, vertragsKategorie, nachKategorie, endeNachVerlaengerung, STANDARD_ERINNERUNG_TAGE, vertragVon, aktuellerBetrag,
 } from '../vertraege.js';
 import { benenneBelege } from '../relevant.js';
-import { gruppeVon } from '../buchungen.js';
+import { gruppeVon, zusammenfassen } from '../buchungen.js';
 import { wirkungCent } from '../rechnen.js';
 import { belegeFeld, zeigeBeleg, belegeEntfernen } from './belege.js';
 import { oeffneBuchungsdialog, partnerFeld } from './buchung-dialog.js';
@@ -116,7 +116,8 @@ export function kostenTeile(k, vz = -1) {
 /** Eine Zeile je Vertrag – aufklappbar mit allen Angaben, Zahlungen und Unterlagen */
 function vertragZeile({ v, stand }, daten, heute) {
   const kosten = vertragsKosten(v.id, daten.wiederkehrend, heute);
-  const buchungen = vertragsBuchungen(v.id, daten.buchungen, daten.wiederkehrend);
+  const roh = vertragsBuchungen(v.id, daten.buchungen, daten.wiederkehrend);
+  const buchungen = zusammenfassen(roh); // D263: aufgeteilt = eine Zeile (nur zum Anzeigen, nie speichern)
   const st = standText(stand);
   const kontoNach = new Map(daten.konten.map((k) => [k.id, k]));
   const kat = new Map(daten.kategorien.map((k) => [k.id, k]));

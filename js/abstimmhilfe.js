@@ -3,6 +3,7 @@
 
 import { wirkungCent, istAktiv } from './rechnen.js';
 import { plusTage } from './prognose.js';
+import { zusammenfassen } from './buchungen.js';
 
 const TAGE_DANACH = 7; // so viele Tage nach dem Abstimm-Datum gelten Buchungen als „vielleicht schon bei der Bank“
 
@@ -24,7 +25,7 @@ export function abstimmVorschlaege({ kontoId, buchungen, termine = [], datum, di
     if (wirkung && t.datum <= datum) kandidaten.push({ art: 'termin', termin: t, wirkung, erklaert: wirkung });
   }
   const bis = plusTage(datum, TAGE_DANACH);
-  for (const b of buchungen) {
+  for (const b of zusammenfassen(buchungen.filter((x) => istAktiv(x) && x.kontoId === kontoId))) { // D263: aufgeteilt = eine Zahlung
     if (!istAktiv(b) || b.kontoId !== kontoId) continue;
     const wirkung = wirkungCent(b);
     if (!wirkung) continue;

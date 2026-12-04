@@ -17,6 +17,8 @@ import { archivInhalt } from '../sync/abgleich.js';
 import { buchungenAlsCsv, exportName } from '../export.js';
 import { STANDARD_SORTIERUNG, filtere, sortiere, summen, zeitraumFuer, sortiereNach } from '../auswertung.js';
 import { oeffneBuchungsdialog } from './buchung-dialog.js';
+import { eintraegeZusammenfassen } from '../buchungen.js';
+import { teileKategorien, teileListe, teileMarke } from './teile-anzeige.js';
 import { umbuchungKnopf } from './kennzahlen.js';
 import { SEITE, zustand, zeigeJahr } from './auswertung-zustand.js';
 import { filterBereich } from './auswertung-filter.js';
@@ -234,7 +236,7 @@ function tabellenKopf(neu) {
 }
 
 function liste(eintraege, daten, neu) {
-  const sortiert = sortiere(eintraege, zustand.sortierung, daten);
+  const sortiert = sortiere(eintraegeZusammenfassen(eintraege), zustand.sortierung, daten); // D263: Teile als eine Zeile
   // Wer im Filter "Art" Umbuchungen ausdrücklich wählt, sieht sie auch am Handy sofort (D77)
   const umbuchungGefiltert = zustand.filter.arten.includes('umbuchung');
   const kat = new Map(daten.kategorien.map((k) => [k.id, k]));
@@ -260,7 +262,8 @@ function liste(eintraege, daten, neu) {
     type: 'button',
     class: 'knopf knopf-klein',
     onclick: () => {
-      const ids = new Set(sortiert.map((e) => e.buchung.umbuchungId ?? e.buchung.id));
+      // D263: bei aufgeteilten Buchungen die angezeigten Teile einzeln
+      const ids = new Set(sortiert.flatMap((e) => (e.buchung.teile ?? [e.buchung]).map((b) => b.umbuchungId ?? b.id)));
       const auswahl = daten.buchungen.filter((b) => ids.has(b.umbuchungId ?? b.id));
       herunterladen(buchungenAlsCsv(auswahl, daten), exportName('auswahl', heuteIso()), 'text/csv;charset=utf-8');
     },
@@ -346,14 +349,15 @@ function liste(eintraege, daten, neu) {
     } else {
       const unter = kat.get(b.kategorieId);
       partnerText = b.partner?.trim() ?? '';
-      katText = [kat.get(unter?.elternId)?.name, unter?.name ?? 'Unbekannte Kategorie'].filter(Boolean).join(' › ');
+      katText = teileKategorien(b, kat) // D263
+        ?? [kat.get(unter?.elternId)?.name, unter?.name ?? 'Unbekannte Kategorie'].filter(Boolean).join(' › ');
     }
     // Umbuchung ohne Kontofilter: neutral ohne Vorzeichen
     const betragText = b.art === 'umbuchung' && wirkung === 0
       ? formatEuro(b.betragCent)
       : (wirkung > 0 ? '+' : '') + formatEuro(wirkung);
     const klasse = b.art === 'umbuchung' ? 'gedaempft' : wirkung > 0 ? 'plus' : '';
-    const unterName = b.art === 'umbuchung' ? katText() : kat.get(b.kategorieId)?.name ?? 'Unbekannte Kategorie';
+    const unterName = b.art === 'umbuchung' ? katText() : teileKategorien(b, kat) ?? kat.get(b.kategorieId)?.name ?? 'Unbekannte Kategorie';
     // Am Handy Umbuchungen standardmäßig ausgeblendet (D77) – außer sie sind ausdrücklich gefiltert
     return h('li', { role: 'row', class: b.art === 'umbuchung' && !umbuchungGefiltert ? 'ub-ausblendbar' : null, 'data-bid': b.id }, // D211
       h('button', {
@@ -369,6 +373,7 @@ function liste(eintraege, daten, neu) {
         // D141: keine v-Spalte hier – „Alle Buchungen“ zeigt nur gebuchte Buchungen (D120)
         b.status === 'vorgemerkt' && h('span', { class: 'marke marke-vorgemerkt' }, 'vorgemerkt'),
         auslageMarke(b), // D214
+        teileMarke(b), // D263
         hochMarke(b, ungewoehnlich.get(b.id)), // D186: antippen = bestätigen
         b.archivJahr && h('span', { class: 'marke' }, 'Archiv')),
       h('span', { class: 'btab-unter' },
@@ -377,7 +382,8 @@ function liste(eintraege, daten, neu) {
           b.art !== 'umbuchung' && katPunkt(farbeVon(b.kategorieId, kat, farben)), typeof katText === 'function' ? katText() : katText),
         h('span', { class: 'btab-zelle btab-konto' }, b.art === 'umbuchung' ? '' : kontoNach.has(b.kontoId) && kontoEtikett(kontoNach.get(b.kontoId))),
         h('span', { class: 'btab-zelle btab-notiz', title: b.notiz || null }, b.notiz ?? '')),
-      h('span', { class: `btab-zelle btab-betrag betrag ${klasse}` }, betragText)));
+      h('span', { class: `btab-zelle btab-betrag betrag ${klasse}` }, betragText)),
+      teileListe(b, kat)); // D263
   };
 
   zeigeZahl();

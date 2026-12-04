@@ -9,7 +9,7 @@ import { empfaengerBereich } from './empfaenger.js';
 import { hatTestdaten, ladeTestdaten, loescheTestdaten } from '../testdaten.js';
 import { neueKategorie } from '../startdaten.js';
 import { DATENMODELL_VERSION } from '../migrationen.js';
-import { anzahlFuerKonto, anzahlFuerKategorien, gruppeVon, wiederherstellen, endgueltigLoeschen } from '../buchungen.js';
+import { anzahlFuerKonto, anzahlFuerKategorien, gruppeVon, wiederherstellen, endgueltigLoeschen, zusammenfassen } from '../buchungen.js';
 import { wirkungCent } from '../rechnen.js';
 import { leseEinstellungen, speichereEinstellungen } from '../annahmen.js';
 import { belegeEntfernen } from './belege.js';
@@ -76,7 +76,7 @@ export async function zeigeStammdaten(container) {
   const neu = () => zeigeStammdaten(container);
   // filter(Boolean): ausgeblendete Bereiche (false) weglassen – sonst stünde "false" als Text da
   // D160: Umschalter statt alles untereinander (ersetzt die Klappbereiche aus D154); Wahl merkt sich das Gerät
-  const papierkorbAnzahl = alleBuchungen.filter((b) => b.geloeschtAm).length + relevant.filter((r) => r.geloeschtAm).length;
+  const papierkorbAnzahl = zusammenfassen(alleBuchungen.filter((b) => b.geloeschtAm && b.richtung !== 'zu')).length + relevant.filter((r) => r.geloeschtAm).length;
   // D180/D236: sechs Umschalter – selten Gebrauchtes ist zusammengefasst
   const mehrere = async (...teile) => h('div', { class: 'stamm-gruppe' }, ...(await Promise.all(teile.map((t) => t()))).filter(Boolean));
   const bereiche = [
@@ -681,8 +681,8 @@ function ausgleichBereich(konten, gespeichert) {
 
 function papierkorbBereich(konten, kategorien, neu) {
   // Umbuchungen nur einmal zeigen (die "ab"-Hälfte)
-  const geloescht = buchungen
-    .filter((b) => b.geloeschtAm && b.richtung !== 'zu')
+  // D263: Teile einer aufgeteilten Buchung als ein Eintrag
+  const geloescht = zusammenfassen(buchungen.filter((b) => b.geloeschtAm && b.richtung !== 'zu'))
     .sort((a, b) => b.geloeschtAm.localeCompare(a.geloeschtAm));
   const kontoNach = new Map(konten.map((k) => [k.id, k]));
   const kat = new Map(kategorien.map((k) => [k.id, k]));
@@ -696,7 +696,8 @@ function papierkorbBereich(konten, kategorien, neu) {
     // D228: Konten als Etikett
     if (b.art === 'umbuchung') return ['Umbuchung ', kontoEtikett(kontoNach.get(b.kontoId)), ' → ', kontoEtikett(kontoNach.get(b.gegenkontoId))];
     const unter = kat.get(b.kategorieId);
-    return [`${unter?.name ?? 'Unbekannte Kategorie'} · `, kontoEtikett(kontoNach.get(b.kontoId))];
+    const name = b.teile?.length > 1 ? `✂ ${b.teile.map((t) => kat.get(t.kategorieId)?.name ?? '?').join(' + ')}` : unter?.name; // D263
+    return [`${name ?? 'Unbekannte Kategorie'} · `, kontoEtikett(kontoNach.get(b.kontoId))];
   };
 
   return h('section', { class: 'bereich', 'aria-labelledby': 'titel-papierkorb' },

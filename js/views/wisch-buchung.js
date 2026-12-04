@@ -26,9 +26,13 @@ async function loeschen(b, alle) {
 
 function kopieren(b, alle) {
   // Bei Umbuchungen immer die abgehende Hälfte als Vorlage (Von-Konto → Auf-Konto)
-  const q = b.art === 'umbuchung' ? (gruppeVon(b, alle).find((x) => x.richtung === 'ab') ?? b) : b;
+  const q = b.art === 'umbuchung' ? (gruppeVon(b, alle).find((x) => x.richtung === 'ab') ?? b)
+    : b.aufteilungId ? gruppeVon(b, alle)[0] : b;
+  // D263: aufgeteilte Buchung – Gesamtbetrag und die weiteren Teile mitnehmen
+  const teile = b.aufteilungId ? gruppeVon(b, alle).filter((x) => !x.geloeschtAm) : [];
   oeffneBuchungsdialog(null, {
-    art: q.art, betragCent: q.betragCent, kontoId: q.kontoId,
+    art: q.art, betragCent: teile.length ? teile.reduce((s, x) => s + x.betragCent, 0) : q.betragCent, kontoId: q.kontoId,
+    teile: teile.slice(1).map((x) => ({ kategorieId: x.kategorieId, betragCent: x.betragCent })),
     gegenkontoId: q.art === 'umbuchung' ? q.gegenkontoId : undefined,
     budgetKategorieId: q.art === 'umbuchung' ? q.budgetKategorieId ?? null : undefined,
     kategorieId: q.art === 'umbuchung' ? undefined : q.kategorieId ?? undefined,

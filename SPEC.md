@@ -10,6 +10,8 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
 - Buchung: Datum, Betrag, Art (Einnahme/Ausgabe), Konto, Empfänger/Absender
   (optional), Unterkategorie, Notiz, Projekt (optional), Belege (mehrere
   möglich, PDF/JPG), Status, Auslage bzw. Rückzahlung (D214)
+- Aufgeteilte Ausgabe (D263): ein Datensatz je Teil (gemeinsame aufteilungId, teilNr 0 = Hauptteil mit Rest und Belegen);
+  in Listen eine Zeile mit ✂, in Auswertungen und Budgets zählt jeder Teil in seiner Kategorie
 - Umbuchung: zwei verknüpfte Buchungen (Abgang Konto A, Zugang Konto B).
   Zählt in Auswertungen NICHT als Einnahme oder Ausgabe. Optional einem Budget
   zugeordnet: verbraucht dann das Budget dieser Hauptkategorie auf dem

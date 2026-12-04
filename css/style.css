@@ -1924,3 +1924,17 @@ li.wisch-aktiv.wisch-bereit::before { opacity: 1; }
 .stufe.stufe-preis { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 40px; }
 .energie .tabelle td:last-child { width: 1%; }
 .energie .tabelle .knopf-klein { padding: 2px 8px; }
+
+/* D263: Ausgabe aufteilen – Zeilen „Kategorie · Betrag · ✕“ unter der Kategorie */
+.teile-feld { margin-top: -4px; }
+.teile-liste { display: grid; gap: 6px; }
+.teile-liste:empty { display: none; }
+.teile-liste + .knopfreihe { margin-top: 6px; }
+.teil-zeile { display: grid; grid-template-columns: minmax(0, 1fr) 7.5em auto; gap: 6px; align-items: center; }
+.teil-zeile select, .teil-zeile input { width: 100%; min-width: 0; }
+.teil-zeile input { text-align: right; }
+/* D263: aufgeteilte Buchung in Listen – ✂ klappt die Teile auf */
+.teile-marke { cursor: pointer; margin-left: 4px; padding: 0 4px; border-radius: 4px; color: var(--text-2); }
+.teile-marke:hover, .teile-marke:focus-visible { background: var(--flaeche-2); }
+.teile-auf { list-style: none; margin: 0; padding: 2px 12px 8px 34px; font-size: .9em; }
+.teile-auf li { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; color: var(--text-2); }

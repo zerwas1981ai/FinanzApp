@@ -3,6 +3,7 @@
 
 import { partnerSchluessel } from './auswertung.js';
 import { terminBetrag, naechsterTermin, plusTage } from './prognose.js';
+import { zusammenfassen } from './buchungen.js';
 
 const monat = (iso) => iso.slice(0, 7);
 const plusMonat = (m, n) => {
@@ -15,6 +16,9 @@ const median = (werte) => {
   return s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2);
 };
 // D214: Auslagen und Rückzahlungen sind keine eigenen Ausgaben/Einnahmen – sie fließen in keine Erkennung ein
+// D263: Erkennungen vergleichen Zahlungen – eine aufgeteilte Buchung zählt dabei als eine mit ihrem Gesamtbetrag
+// (zusammenfassen nur über aktive Buchungen, damit ein Teil im Papierkorb die Summe nicht verfälscht)
+const ganze = (buchungen) => zusammenfassen(buchungen.filter((b) => !b.geloeschtAm));
 const echte = (b) => !b.geloeschtAm && (b.art === 'ausgabe' || b.art === 'einnahme') && !b.auslage && !b.auslageId;
 
 /* ======================= D182: wiederkehrende Zahlungen erkennen ======================= */
@@ -36,7 +40,7 @@ export function wiederkehrendVorschlaege(buchungen, wiederkehrend = [], abgelehn
     .map((w) => `${w.art}|${partnerSchluessel(w.partner)}`));
   const nein = new Set(abgelehnt);
   const gruppen = new Map();
-  for (const b of buchungen) {
+  for (const b of ganze(buchungen)) {
     if (!echte(b) || b.wiederkehrendId || !b.partner?.trim() || b.datum > heute) continue;
     const k = `${b.art}|${partnerSchluessel(b.partner)}`;
     if (!gruppen.has(k)) gruppen.set(k, []);
@@ -90,7 +94,7 @@ export function ungewoehnlichHoch(betragCent, vorherige) {
 /** Alle ungewöhnlich hohen Ausgaben: Map(buchungsId → Durchschnitt in Cent) – für die Marken in den Listen */
 export function ungewoehnlicheBuchungen(buchungen) {
   const gruppen = new Map();
-  for (const b of buchungen) {
+  for (const b of ganze(buchungen)) {
     if (!echte(b) || b.art !== 'ausgabe' || !b.partner?.trim()) continue;
     const k = partnerSchluessel(b.partner);
     if (!gruppen.has(k)) gruppen.set(k, []);
@@ -114,7 +118,7 @@ export function ungewoehnlicheBuchungen(buchungen) {
 export function vorherigeBetraege(buchungen, partner, { ohneId = null, bisDatum = null } = {}) {
   const k = partnerSchluessel(partner);
   if (!k) return [];
-  return buchungen
+  return ganze(buchungen)
     .filter((b) => echte(b) && b.art === 'ausgabe' && b.id !== ohneId && partnerSchluessel(b.partner) === k && (!bisDatum || b.datum <= bisDatum))
     .sort((a, b) => a.datum.localeCompare(b.datum))
     .map((b) => b.betragCent);
@@ -168,7 +172,7 @@ export function preisAenderungen(wiederkehrend, buchungen, heute, abgelehnt = []
   const ergebnis = [];
   for (const w of wiederkehrend) {
     if (w.aktiv === false || (w.ende && w.ende < heute) || w.art === 'umbuchung') continue;
-    const gebucht = buchungen
+    const gebucht = ganze(buchungen)
       .filter((b) => echte(b) && b.wiederkehrendId === w.id && b.faelligAm)
       .sort((a, b) => b.faelligAm.localeCompare(a.faelligAm));
     if (gebucht.length < 2) continue;

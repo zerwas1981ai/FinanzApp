@@ -2,6 +2,7 @@
 // Durchsucht Buchungen, eigene relevante Ausgaben, Projekte, wiederkehrende und geplante Buchungen.
 // Reine Funktion – mit `npm test` geprüft.
 
+import { zusammenfassen } from './buchungen.js';
 import { formatEuro, formatDatum } from './format.js';
 
 export const BEREICHE = [
@@ -88,16 +89,19 @@ export function suche(begriff, daten) {
   const belegNamen = (x) => (x.belege ?? []).map((b) => b.name);
 
   const ergebnis = leer;
-  for (const b of daten.buchungen ?? []) {
-    if (b.geloeschtAm || (b.art === 'umbuchung' && b.richtung === 'zu')) continue;
+  // D263: aufgeteilte Buchung = ein Treffer (Gesamtbetrag; Kategorien und Beträge aller Teile sind durchsuchbar)
+  for (const b of zusammenfassen((daten.buchungen ?? []).filter((x) => !x.geloeschtAm))) {
+    if (b.art === 'umbuchung' && b.richtung === 'zu') continue;
     const ziel = b.art === 'umbuchung' ? konto.get(b.gegenkontoId) : '';
-    const teile = [b.partner, b.notiz, katText(b.kategorieId), konto.get(b.kontoId), ziel, projekt.get(b.projektId),
-      b.relevantGruppe, belegNamen(b), formatDatum(b.datum), betragTexte(b.betragCent), b.art === 'umbuchung' ? 'Umbuchung' : ''];
+    const kategorieText = b.teile ? b.teile.map((t) => katText(t.kategorieId)).join(' + ') : katText(b.kategorieId);
+    const teile = [b.partner, b.notiz, kategorieText, konto.get(b.kontoId), ziel, projekt.get(b.projektId),
+      b.relevantGruppe, belegNamen(b), formatDatum(b.datum), betragTexte(b.betragCent),
+      (b.teile ?? []).map((t) => betragTexte(t.betragCent)), b.art === 'umbuchung' ? 'Umbuchung' : ''];
     if (!passt(teile, b.betragCent)) continue;
     ergebnis.buchung.push({
       bereich: 'buchung', id: b.id, datum: b.datum, art: b.art, betragCent: b.betragCent, ref: b,
       titel: b.partner || (b.art === 'umbuchung' ? `Umbuchung → ${ziel ?? ''}` : katText(b.kategorieId).split(' › ').pop()) || 'Buchung',
-      details: [formatDatum(b.datum), konto.get(b.kontoId), b.art !== 'umbuchung' && katText(b.kategorieId), b.notiz,
+      details: [formatDatum(b.datum), konto.get(b.kontoId), b.art !== 'umbuchung' && kategorieText, b.notiz,
         b.status === 'vorgemerkt' && 'vorgemerkt'].filter(Boolean).join(' · '),
     });
   }

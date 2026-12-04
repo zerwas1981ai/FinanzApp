@@ -84,7 +84,8 @@ export function hochMarke(b, schnitt) {
     });
     if (!ok) return;
     const aktuell = (await db.hole('buchungen', b.id)) ?? b;
-    await db.speichere('buchungen', { ...aktuell, hochOkCent: aktuell.betragCent, geaendertAm: new Date().toISOString() });
+    // D263: bei einer aufgeteilten Buchung gilt der Gesamtbetrag (er steht am Hauptteil)
+    await db.speichere('buchungen', { ...aktuell, hochOkCent: b.teile ? b.betragCent : aktuell.betragCent, geaendertAm: new Date().toISOString() });
     toast('Betrag bestätigt');
     datenGeaendert();
   };

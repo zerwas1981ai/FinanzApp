@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D262 · Datenmodell 29 · DB-Struktur 13 · Cache finanzapp-v156
+**Stand:** D263 · Datenmodell 30 · DB-Struktur 13 · Cache finanzapp-v157
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -45,6 +45,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Auswertungen → Liste → „Auswählen“: Kategorie, Konto oder Papierkorb für mehrere Buchungen auf einmal (D260)
 - Lupe versteht Betragsvergleiche „> 100“, „< 20“, „50-100“ (D261)
 - Wiederkehrende Ausgaben: Schalter „Zählt gegen Budget“ (D262)
+- Ausgaben auf mehrere Kategorien aufteilen: eine Zeile mit ✂ zum Aufklappen, intern ein Datensatz je Teil (D263)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3172,3 +3173,25 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - Budgethinweise, Budgetvorschlag, Budgetlisten und der Prozentvergleich mit dem Budget in der Analyse lassen diese Ausgaben weg;
   in allen Ausgabensummen zählen sie unverändert. Geplante und normale Buchungen verbrauchen Budgets wie bisher.
 - Datenversion 29, damit eine alte App-Version das Feld beim Bearbeiten nicht still entfernt.
+
+## D263 – Ausgabe auf mehrere Kategorien aufteilen
+*Wunsch des Nutzers, 04.12.2026 (Ideenliste Punkt 1): z. B. Einkauf 84 € = 60 € Lebensmittel + 24 € Drogerie*
+- Im Buchungsdialog unter der Kategorie: Knopf **„✂ Aufteilen“** (nur Ausgaben), dann Zeilen „Kategorie · Betrag · ✕“ und
+  „+ Weiterer Teil“. Die Kategorie oben bekommt den **Rest** (Beschriftung „Kategorie (Rest: 60,00 €)“). Rechnen im Betrag geht auch.
+- Je Teil unterschiedlich: nur Kategorie und Betrag. Datum, Konto, Empfänger, Status, Notiz, Projekt, Vertrag gelten für alle Teile.
+  Mit Teilen sind „Relevante Ausgabe“ und „Auslage“ ausgeblendet (`baueBuchungen` lehnt die Kombination ab).
+- **Speicherung:** ein Datensatz je Teil mit gemeinsamer `aufteilungId` und `teilNr` (0 = Hauptteil mit dem Rest).
+  So zählen Auswertungen, Budgets, Analyse, Rückblick, Kontostand und Export ohne Sonderfall je Kategorie richtig.
+  **Belege hängen nur am Hauptteil** (sonst würde der Abgleich dieselbe Datei mehrfach hochladen).
+  Fallen beim Bearbeiten Teile weg, werden sie samt ihrem Ausgleich endgültig entfernt (`speichereBuchung`).
+- `gruppeVon()` liefert alle Teile (Hauptteil zuerst) → Papierkorb, Wiederherstellen, „Als gebucht markieren“ und Wischen
+  wirken immer auf die ganze Buchung. „Mehrere ändern“ (D260) überspringt aufgeteilte Buchungen („bitte einzeln bearbeiten“).
+- **Listen** (Übersicht am PC und Handy, Auswertungen → Liste, Lupe, Papierkorb, Verträge, Vorgemerkte buchen): eine Zeile mit
+  Gesamtbetrag, Kategorien „Supermarkt + Drogerie“ und Marke **„✂ 2“** – antippen klappt die Teile auf (`zusammenfassen()`,
+  `js/views/teile-anzeige.js`). Gefiltert nach einer Kategorie erscheint nur der passende Teil. Analyse/Rückblick/Projekte zeigen
+  die Teile je Kategorie. Der CSV-Export enthält die Teile als einzelne Zeilen.
+- Erkennungen (wiederkehrend, „↑ hoch“, Preisänderung) und Abstimmhilfe sehen eine aufgeteilte Buchung als **eine** Zahlung mit
+  Gesamtbetrag. Aufrunden (D215) einmal über den Gesamtbetrag am Hauptteil; Ausgleich (D216) je Teil, damit jeder Teil gegen
+  das Budget seiner Kategorie zählt. Kopieren (Dialog und Wischen) übernimmt die Teile; „Als wiederkehrend anlegen“ nicht.
+- Zähler am Untertab Papierkorb zählt jetzt wie die Liste (Umbuchung und aufgeteilte Buchung je einmal).
+- Datenversion 30 (`aufteilungId`, `teilNr`), damit eine alte App-Version die Felder beim Bearbeiten nicht still entfernt.

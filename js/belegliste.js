@@ -9,12 +9,22 @@
 export function belegListe({ buchungen = [], relevant = [], vertraege = [], kategorien = [] }) {
   const kat = new Map(kategorien.map((k) => [k.id, k]));
   const liste = [];
+  // D263: Belege hängen am Hauptteil einer aufgeteilten Buchung – Betrag und Kategorien aller Teile
+  const teile = new Map();
+  for (const b of buchungen) {
+    if (!b.aufteilungId || b.geloeschtAm) continue;
+    if (!teile.has(b.aufteilungId)) teile.set(b.aufteilungId, []);
+    teile.get(b.aufteilungId).push(b);
+  }
   for (const b of buchungen) {
     if (b.geloeschtAm) continue;
+    const gruppe = (b.aufteilungId && teile.get(b.aufteilungId)) || [b];
+    const cent = gruppe.reduce((s, x) => s + x.betragCent, 0);
+    const katText = [...gruppe].sort((x, y) => (x.teilNr ?? 0) - (y.teilNr ?? 0)).map((x) => kat.get(x.kategorieId)?.name).filter(Boolean).join(' + ');
     for (const beleg of b.belege ?? []) {
       liste.push({
-        beleg, name: beleg.name ?? 'Beleg', datum: b.datum, quelle: 'buchung', betragCent: b.art === 'einnahme' ? b.betragCent : -b.betragCent, ref: b,
-        titel: [b.partner, kat.get(b.kategorieId)?.name, b.notiz].filter(Boolean).join(' · ') || 'Buchung',
+        beleg, name: beleg.name ?? 'Beleg', datum: b.datum, quelle: 'buchung', betragCent: b.art === 'einnahme' ? cent : -cent, ref: b,
+        titel: [b.partner, katText, b.notiz].filter(Boolean).join(' · ') || 'Buchung',
       });
     }
   }

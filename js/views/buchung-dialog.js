@@ -33,8 +33,9 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
   // geändert haben (z. B. Drive-Kennung eines hochgeladenen Belegs)
   if (buchung) buchung = alle.find((b) => b.id === buchung.id) ?? buchung;
   const gruppe = buchung ? gruppeVon(buchung, alle) : [];
-  // Bei Umbuchungen ist die "ab"-Hälfte maßgeblich (Von-Konto)
-  const ref = gruppe.find((b) => b.richtung === 'ab') ?? buchung;
+  // Bei Umbuchungen ist die "ab"-Hälfte maßgeblich (Von-Konto), bei aufgeteilten Buchungen der Hauptteil (D263)
+  const ref = gruppe.find((b) => b.richtung === 'ab') ?? (buchung?.aufteilungId ? gruppe[0] : buchung);
+  const startTeile = ref?.aufteilungId ? gruppe.slice(1) : (vorgaben.teile ?? []);
   const aufrunden = await db.hole('einstellungen', 'aufrunden'); // D215
   // D227: Buchung aus einer wiederkehrenden Ausgabe mit gekoppelter Umbuchung → statt des allgemeinen
   // Ausgleichs (D216) die gekoppelte Umbuchung vom gewählten Konto (gleiche Technik, eigenes Von-Konto)
@@ -53,7 +54,7 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
   }
 
   let art = ref?.art ?? vorgaben.art ?? 'ausgabe';
-  const startBetrag = ref?.betragCent ?? vorgaben.betragCent ?? null;
+  const startBetrag = ref?.aufteilungId ? gruppe.reduce((s, b) => s + b.betragCent, 0) : ref?.betragCent ?? vorgaben.betragCent ?? null;
   const startKategorie = ref?.kategorieId ?? vorgaben.kategorieId;
 
   // ---------- Felder ----------
@@ -94,6 +95,21 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
   };
 
   const kategorie = auswahl({ label: 'Kategorie', optionen: [] });
+  // D263: Ausgabe auf mehrere Kategorien aufteilen – die Kategorie oben bekommt den Rest
+  const teile = teileFeld(kategorien, alle, startTeile, liesBetrag, () => aktualisiereTeile());
+  const kategorieLabel = kategorie.feld.querySelector('label');
+  function aktualisiereTeile() {
+    const aktiv = art === 'ausgabe' && teile.anzahl() > 0;
+    let rest = null;
+    try { rest = (liesBetrag() ?? 0) - teile.summe(); } catch { /* egal */ }
+    kategorieLabel.textContent = aktiv ? `Kategorie (Rest: ${rest == null ? '?' : formatEuro(rest)})` : 'Kategorie';
+    kategorieLabel.classList.toggle('warn-text', aktiv && rest != null && rest <= 0);
+    teile.feld.hidden = art !== 'ausgabe';
+    // Auslage und relevante Ausgabe gehen nicht zusammen mit einer Aufteilung
+    relevantFeld.hidden = art !== 'ausgabe' || aktiv;
+    auslageFeld.hidden = art !== 'ausgabe' || aktiv;
+    zeigeWeitere();
+  }
   // Bekannter Empfänger/Absender bei neuer Buchung: Kategorie der letzten Buchung vorschlagen
   const partner = partnerFeld(alle, ref?.partner ?? vorgaben.partner ?? '', art, (name) => {
     if (buchung || kategorie.select.value) return;
@@ -155,7 +171,7 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
     relevantGruppe.feld);
 
   // D215: Aufrunden auf den vollen Euro – Häkchen unter dem Betrag (neu: an; beim Bearbeiten: an, wenn es schon eine Aufrundung gibt)
-  const aufrundenHaken = h('input', { type: 'checkbox', checked: buchung ? aufrundungenVon([buchung.id], alle).some((b) => !b.geloeschtAm) : true });
+  const aufrundenHaken = h('input', { type: 'checkbox', checked: buchung ? aufrundungenVon([ref.id], alle).some((b) => !b.geloeschtAm) : true });
   const aufrundenText = h('span');
   const aufrundenFeld = h('label', { class: 'schalter feld-schalter aufrunden-feld', hidden: true }, aufrundenHaken, aufrundenText);
   betrag.feld.append(aufrundenFeld);
@@ -169,7 +185,7 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
   };
 
   // D216: Ausgleich (z. B. PayPal-Ausgabe → Umbuchung in gleicher Höhe vom Girokonto) – Häkchen, neu: an
-  const ausgleichHaken = h('input', { type: 'checkbox', checked: buchung ? ausgleicheVon([buchung.id], alle).some((b) => !b.geloeschtAm) : true });
+  const ausgleichHaken = h('input', { type: 'checkbox', checked: buchung ? ausgleicheVon(gruppe.map((b) => b.id), alle).some((b) => !b.geloeschtAm) : true });
   const ausgleichText = h('span');
   const ausgleichFeld = h('label', { class: 'schalter feld-schalter aufrunden-feld', hidden: true }, ausgleichHaken, ausgleichText);
   betrag.feld.append(ausgleichFeld);
@@ -251,6 +267,7 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
     belege.feld.hidden = istUmbuchung;
     relevantFeld.hidden = art !== 'ausgabe';
     auslageFeld.hidden = art !== 'ausgabe'; // D214
+    aktualisiereTeile(); // D263
     rueckzahlung.feld.hidden = art !== 'einnahme' || (waehlbareAuslagen.length === 0 && !eigeneId);
     zeigeWeitere(); // D152
     zeigeGruppe(); // D142: Notiz-Beschriftung (Pflicht/optional) passend zur Art
@@ -261,6 +278,8 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
     if (!istUmbuchung) fuelleKategorien(kategorie.select, kategorien, art, startKategorie, haeufigeKategorien(alle, art));
   }
   aktualisiere();
+  betrag.input.addEventListener('input', aktualisiereTeile); // D263: Rest mitführen
+  betrag.input.addEventListener('change', aktualisiereTeile);
   // D183: Höhe prüfen, sobald sich Betrag, Empfänger oder Art ändern
   betrag.input.addEventListener('change', pruefeHoehe);
   partner.input.addEventListener('change', pruefeHoehe);
@@ -304,6 +323,7 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
       relevant: art === 'ausgabe' && relevantHaken.checked,
       relevantGruppe: relevantGruppe.input.value,
       vertragId: vertrag ? vertrag.select.value || null : null, // D151: Vertrag mit übernehmen
+      teile: art === 'ausgabe' ? teile.liste() : [], // D263
     };
   };
   const kopieren = buchung && h('button', {
@@ -319,7 +339,7 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
     type: 'button',
     class: 'knopf knopf-klein',
     onclick: () => {
-      const w = aktuelleWerte();
+      const { teile: _teile, ...w } = aktuelleWerte(); // wiederkehrende Buchungen kennen keine Aufteilung
       // Erster Termin: einen Monat nach dieser Buchung (sie selbst ist schon gebucht und zählt nicht doppelt)
       const [j, m, t] = (datum.input.value || heuteIso()).split('-').map(Number);
       const istLetzter = t === tageImMonat(j, m);
@@ -346,8 +366,8 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
   const dlg = dialog({
     titel: buchung ? (ref.art === 'umbuchung' ? 'Umbuchung bearbeiten' : 'Buchung bearbeiten') : (vorgaben.titel ?? 'Neue Buchung'),
     inhalt: (vorgaben.belegZuerst || vorgaben.dateien?.length
-      ? [artKnoepfe, belege.feld, betrag.feld, partner.feld, kategorie.feld, konto.feld, gegenkonto.feld, budgetFeld.feld, datum.feld, status.feld, notiz.feld, weitere]
-      : [extras, artKnoepfe, betrag.feld, partner.feld, kategorie.feld, konto.feld, gegenkonto.feld, budgetFeld.feld, datum.feld, status.feld, notiz.feld, weitere, belege.feld]
+      ? [artKnoepfe, belege.feld, betrag.feld, partner.feld, kategorie.feld, teile.feld, konto.feld, gegenkonto.feld, budgetFeld.feld, datum.feld, status.feld, notiz.feld, weitere]
+      : [extras, artKnoepfe, betrag.feld, partner.feld, kategorie.feld, teile.feld, konto.feld, gegenkonto.feld, budgetFeld.feld, datum.feld, status.feld, notiz.feld, weitere, belege.feld]
     ).filter(Boolean),
     speichernText: buchung ? 'Speichern' : 'Erfassen',
     zusatz: buchung ? {
@@ -401,7 +421,9 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
         // D214: Auslage bzw. Rückzahlung
         auslage: art === 'ausgabe' && auslageHaken.checked ? { fuer: auslageFuer.input.value } : null,
         auslageId: art === 'einnahme' ? rueckzahlung.select.value || null : null,
+        teile: art === 'ausgabe' ? teile.liste() : [], // D263
       };
+      if (werte.teile.length) { werte.relevant = false; werte.auslage = null; }
       // D142/D143: Belegnamen nach dem gespeicherten Stand („JJJJ-MM-TT Notiz“ bzw. „JJJJ-MM-TT Empfänger“)
       if (art !== 'umbuchung') belege.umbenennen((l) => benenneBelege(l, werte.datum, belegNamensteil()));
       werte.belege = art === 'umbuchung' ? undefined : belege.liste();
@@ -410,15 +432,20 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
       let warnung = '';
       if (art !== 'umbuchung') {
         try {
-          const dazu = aufrundungAnpassen(gespeichert[0], aufrunden, await db.alle('buchungen'), { konten, an: !aufrundenFeld.hidden && aufrundenHaken.checked });
+          // D263: aufgeteilt → Aufrundung einmal über den Gesamtbetrag, am Hauptteil
+          const gesamt = { ...gespeichert[0], betragCent: gespeichert.reduce((s, b) => s + b.betragCent, 0) };
+          const dazu = aufrundungAnpassen(gesamt, aufrunden, await db.alle('buchungen'), { konten, an: !aufrundenFeld.hidden && aufrundenHaken.checked });
           if (dazu.length) await db.speichere('buchungen', dazu);
         } catch (err) {
           warnung = ` – Aufrundung nicht gebucht: ${err.message}`;
         }
         // D216: Ausgleich anlegen, ändern oder in den Papierkorb
         try {
-          const dazu = ausgleichAnpassen(gespeichert[0], ausgleich, await db.alle('buchungen'), { konten, kategorien, an: !ausgleichFeld.hidden && ausgleichHaken.checked });
-          if (dazu.length) await db.speichere('buchungen', dazu);
+          // D263: Ausgleich je Teil – so zählt jeder Teil gegen das Budget seiner Kategorie
+          for (const teil of gespeichert) {
+            const dazu = ausgleichAnpassen(teil, ausgleich, await db.alle('buchungen'), { konten, kategorien, an: !ausgleichFeld.hidden && ausgleichHaken.checked });
+            if (dazu.length) await db.speichere('buchungen', dazu);
+          }
         } catch (err) {
           warnung += ` – Ausgleich nicht gebucht: ${err.message}`;
         }
@@ -571,4 +598,74 @@ export function fuelleKategorien(select, kategorien, art, aktuelleId, haeufig = 
   if (oben.length) gruppen.unshift(h('optgroup', { label: 'Häufig' }, oben.map((u) => h('option', { value: u.id }, `${u.name} (${nachId.get(u.elternId).name})`))));
   select.replaceChildren(h('option', { value: '' }, gruppen.length ? 'Bitte wählen …' : 'Keine passende Kategorie vorhanden'), ...gruppen);
   select.value = [...select.options].some((o) => o.value === vorher) ? vorher : '';
+}
+
+/**
+ * D263: Zeilen „weiterer Teil“ (Kategorie + Betrag) für eine aufgeteilte Ausgabe.
+ * start: [{ kategorieId, betragCent }], liesGesamt(): Gesamtbetrag in Cent, beiAenderung(): Rest neu anzeigen.
+ * Liefert { feld, liste(), summe(), anzahl() } – liste() nur ausgefüllte Zeilen; unklare Beträge werfen beim Speichern.
+ */
+function teileFeld(kategorien, alle, start, liesGesamt, beiAenderung) {
+  const zeilen = [];
+  const box = h('div', { class: 'teile-liste' });
+  const neueZeile = (vorgabe = {}) => {
+    const kat = h('select', { 'aria-label': 'Kategorie des Teils' });
+    fuelleKategorien(kat, kategorien, 'ausgabe', vorgabe.kategorieId, haeufigeKategorien(alle, 'ausgabe'));
+    const betrag = h('input', {
+      type: 'text', inputmode: 'decimal', placeholder: '0,00', autocomplete: 'off', 'aria-label': 'Betrag des Teils in €',
+      value: vorgabe.betragCent ? centZuEingabe(vorgabe.betragCent) : '', title: 'Rechnen möglich, z. B. 3*2,49',
+    });
+    const z = { kat, betrag };
+    const weg = h('button', {
+      type: 'button', class: 'icon-knopf', 'aria-label': 'Teil entfernen', title: 'Teil entfernen',
+      onclick: () => { zeilen.splice(zeilen.indexOf(z), 1); zeile.remove(); zeichne(); },
+    }, '✕');
+    const zeile = h('div', { class: 'teil-zeile' }, kat, betrag, weg);
+    betrag.addEventListener('input', beiAenderung);
+    betrag.addEventListener('change', () => {
+      try {
+        const cent = rechneBetrag(betrag.value, 'Betrag');
+        if (cent != null && cent > 0) betrag.value = centZuEingabe(cent);
+      } catch { /* Meldung beim Speichern */ }
+      beiAenderung();
+    });
+    zeilen.push(z);
+    box.append(zeile);
+    return z;
+  };
+  const centVon = (z) => {
+    const text = z.betrag.value.trim();
+    if (!text) return null;
+    return rechneBetrag(text, 'Betrag eines Teils') ?? parseEuro(text, 'Betrag eines Teils');
+  };
+  const knopf = h('button', { type: 'button', class: 'knopf knopf-klein' });
+  const hilfe = h('small', { class: 'feld-hilfe' });
+  function zeichne(melden = true) {
+    knopf.textContent = zeilen.length ? '+ Weiterer Teil' : '✂ Aufteilen';
+    hilfe.textContent = zeilen.length
+      ? 'Die Kategorie oben bekommt den Rest. Datum, Konto, Empfänger und Belege gelten für alle Teile.'
+      : '';
+    hilfe.hidden = !zeilen.length;
+    if (melden) beiAenderung();
+  }
+  knopf.addEventListener('click', () => {
+    const z = neueZeile();
+    zeichne();
+    z.kat.focus();
+  });
+  for (const t of start) neueZeile(t);
+  const feld = h('div', { class: 'feld teile-feld' }, box, h('div', { class: 'knopfreihe' }, knopf), hilfe);
+  zeichne(false); // der Dialog ist hier noch nicht fertig aufgebaut
+  return {
+    feld,
+    anzahl: () => zeilen.length,
+    summe: () => zeilen.reduce((s, z) => {
+      let c = null;
+      try { c = centVon(z); } catch { /* egal */ }
+      return s + (c > 0 ? c : 0);
+    }, 0),
+    liste: () => zeilen
+      .map((z) => ({ kategorieId: z.kat.value || null, betragCent: centVon(z) }))
+      .filter((t) => t.kategorieId || t.betragCent),
+  };
 }

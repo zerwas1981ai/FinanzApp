@@ -24,6 +24,8 @@
 //   aufrundungFuer,         // ab Version 24 (D215), nur Umbuchungen: Aufrundung zu dieser Ausgabe (Buchungs-ID) oder null
 //   ausgleichFuer,          // ab Version 24 (D216), nur Umbuchungen: Ausgleich (z. B. Girokonto → PayPal) zu dieser Ausgabe oder null
 //   ohneBudget,             // ab Version 29 (D262), nur Ausgaben: verbraucht kein Budget (Schalter der wiederkehrenden Ausgabe)
+//   aufteilungId, teilNr,   // ab Version 30 (D263), nur Ausgaben: aufgeteilte Buchung – gemeinsame ID aller Teile und
+//                           // Nummer des Teils (0 = Hauptteil mit dem Rest und den Belegen), sonst null
 //   erstelltAm, geaendertAm, testdaten?
 // }
 
@@ -47,9 +49,10 @@ function normAuslage(wert, alt) {
 
 /**
  * Baut aus den Formularwerten die zu speichernden Datensätze und prüft sie.
- * Normale Buchung → 1 Datensatz, Umbuchung → 2 Datensätze.
- * eingabe: { art, betragCent, datum, kontoId, gegenkontoId, kategorieId, notiz, status }
- * bestehende: beim Bearbeiten die bisherigen Datensätze (1 oder 2)
+ * Normale Buchung → 1 Datensatz, Umbuchung → 2 Datensätze, aufgeteilte Ausgabe (D263) → 1 Datensatz je Teil.
+ * eingabe: { art, betragCent, datum, kontoId, gegenkontoId, kategorieId, notiz, status,
+ *   teile: [{ kategorieId, betragCent }] – D263, nur Ausgaben: weitere Teile; der Hauptteil (kategorieId) bekommt den Rest }
+ * bestehende: beim Bearbeiten die bisherigen Datensätze (Umbuchung: beide Hälften, aufgeteilt: alle Teile, Hauptteil zuerst)
  */
 export function baueBuchungen(eingabe, { konten, bestehende = [], jetzt = new Date().toISOString() }) {
   const { art, betragCent, datum } = eingabe;
@@ -124,15 +127,28 @@ export function baueBuchungen(eingabe, { konten, bestehende = [], jetzt = new Da
   if (art !== 'umbuchung') {
     pruefeKonto(eingabe.kontoId, 'ein Konto');
     if (!eingabe.kategorieId) throw new Error('Bitte eine Kategorie wählen.');
-    return [{
-      ...basis(bestehende[0]),
+    const teile = art === 'ausgabe' ? pruefeTeile(eingabe.teile, betragCent) : [];
+    const eintrag = (alt, kategorieId, cent, teilNr) => ({
+      ...basis(alt),
       ...gemeinsam,
+      betragCent: cent,
       kontoId: eingabe.kontoId,
-      kategorieId: eingabe.kategorieId,
+      kategorieId,
       umbuchungId: null,
       richtung: null,
       gegenkontoId: null,
-    }];
+      aufteilungId: null,
+      teilNr: null,
+      ...(teilNr > 0 ? { belege: [] } : {}), // D263: Belege hängen nur am Hauptteil
+    });
+    if (!teile.length) return [eintrag(bestehende[0], eingabe.kategorieId, betragCent, 0)];
+    // D263: aufgeteilte Ausgabe – Datum, Konto, Empfänger, Status usw. gelten für alle Teile
+    if (gemeinsam.auslage) throw new Error('Eine aufgeteilte Buchung kann keine Auslage sein.');
+    if (gemeinsam.relevant) throw new Error('Eine aufgeteilte Buchung kann keine relevante Ausgabe sein.');
+    const aufteilungId = bestehende[0]?.aufteilungId ?? crypto.randomUUID();
+    const rest = betragCent - teile.reduce((s, t) => s + t.betragCent, 0);
+    return [{ kategorieId: eingabe.kategorieId, betragCent: rest }, ...teile]
+      .map((t, i) => ({ ...eintrag(bestehende[i], t.kategorieId, t.betragCent, i), aufteilungId, teilNr: i }));
   }
 
   pruefeKonto(eingabe.kontoId, 'das Konto „Von“');
@@ -154,10 +170,63 @@ export function baueBuchungen(eingabe, { konten, bestehende = [], jetzt = new Da
   ];
 }
 
-/** Zu einer Buchung alle zusammengehörigen Datensätze (Umbuchung: beide Hälften) */
+/** D263: weitere Teile prüfen – jeder mit Kategorie und Betrag; für den Hauptteil muss ein Rest bleiben */
+function pruefeTeile(teile, gesamtCent) {
+  const liste = (teile ?? []).filter((t) => t && (t.kategorieId || t.betragCent));
+  for (const t of liste) {
+    if (!t.kategorieId) throw new Error('Bitte bei jedem Teil eine Kategorie wählen.');
+    if (!t.betragCent || t.betragCent <= 0) throw new Error('Bitte bei jedem Teil einen Betrag über 0 eingeben.');
+  }
+  const summe = liste.reduce((s, t) => s + t.betragCent, 0);
+  if (liste.length && summe >= gesamtCent) {
+    throw new Error('Die Teile sind zusammen so hoch wie der Gesamtbetrag oder höher – für die erste Kategorie bleibt nichts übrig.');
+  }
+  return liste.map((t) => ({ kategorieId: t.kategorieId, betragCent: t.betragCent }));
+}
+
+/** Zu einer Buchung alle zusammengehörigen Datensätze (Umbuchung: beide Hälften; aufgeteilt: alle Teile, Hauptteil zuerst) */
 export function gruppeVon(buchung, alle) {
+  if (buchung.aufteilungId) {
+    return alle.filter((b) => b.aufteilungId === buchung.aufteilungId).sort((a, b) => (a.teilNr ?? 0) - (b.teilNr ?? 0));
+  }
   if (!buchung.umbuchungId) return [buchung];
   return alle.filter((b) => b.umbuchungId === buchung.umbuchungId);
+}
+
+/**
+ * D263: Teile einer aufgeteilten Buchung, die in dieser Liste stehen, zu einem Eintrag zusammenfassen (für Listen).
+ * Der Eintrag ist der Hauptteil (bzw. der erste vorhandene Teil) mit der Summe als Betrag und teile = die Teile.
+ * Steht nur ein Teil in der Liste (z. B. Filter nach Kategorie), bleibt er allein, behält aber teile.
+ * Reihenfolge: an der Stelle des ersten Teils. Andere Buchungen bleiben unverändert.
+ */
+export function zusammenfassen(buchungen) {
+  const gruppen = new Map();
+  for (const b of buchungen) {
+    if (!b.aufteilungId) continue;
+    if (!gruppen.has(b.aufteilungId)) gruppen.set(b.aufteilungId, []);
+    gruppen.get(b.aufteilungId).push(b);
+  }
+  if (!gruppen.size) return buchungen;
+  const ergebnis = [];
+  for (const b of buchungen) {
+    if (!b.aufteilungId) { ergebnis.push(b); continue; }
+    const teile = gruppen.get(b.aufteilungId);
+    if (!teile) continue; // schon ausgegeben
+    gruppen.delete(b.aufteilungId);
+    teile.sort((x, y) => (x.teilNr ?? 0) - (y.teilNr ?? 0));
+    ergebnis.push({ ...teile[0], betragCent: teile.reduce((s, t) => s + t.betragCent, 0), teile });
+  }
+  return ergebnis;
+}
+
+/** D263: dasselbe für Listen-Einträge { buchung, wirkung, … } – Wirkungen werden addiert */
+export function eintraegeZusammenfassen(eintraege) {
+  if (!eintraege.some((e) => e.buchung.aufteilungId)) return eintraege;
+  const nachId = new Map(eintraege.map((e) => [e.buchung.id, e]));
+  return zusammenfassen(eintraege.map((e) => e.buchung)).map((b) => {
+    if (!b.teile) return nachId.get(b.id);
+    return { ...nachId.get(b.teile[0].id), buchung: b, wirkung: b.teile.reduce((s, t) => s + (nachId.get(t.id)?.wirkung ?? 0), 0) };
+  });
 }
 
 /** Wie viele Buchungen (auch im Papierkorb) hängen an einem Konto bzw. an Kategorien? */
@@ -221,6 +290,7 @@ export function mehrereAendern(ids, aenderung, { alle, konten, kategorien = [], 
     if (b.geloeschtAm) grund = 'im Papierkorb';
     else if (b.archivJahr) grund = 'archiviert';
     else if (b.art === 'umbuchung') grund = 'Umbuchung';
+    else if (b.aufteilungId) grund = 'aufgeteilt – bitte einzeln bearbeiten'; // D263
     else if (aenderung.kategorieId && b.art !== zielArt) grund = b.art === 'einnahme' ? 'Einnahme' : 'Ausgabe';
     else if (aenderung.kategorieId ? b.kategorieId === aenderung.kategorieId : b.kontoId === aenderung.kontoId) grund = 'schon so';
     if (grund) { uebersprungen.push({ buchung: b, grund }); continue; }
@@ -355,6 +425,13 @@ export async function speichereBuchung(eingabe, bestehende = []) {
   const konten = await db.alle('konten');
   const datensaetze = baueBuchungen(eingabe, { konten, bestehende });
   await db.speichere('buchungen', datensaetze);
+  // D263: weggefallene Teile einer aufgeteilten Buchung samt ihrem Ausgleich entfernen
+  const weg = bestehende.filter((b) => !datensaetze.some((d) => d.id === b.id));
+  if (weg.length) {
+    const alle = await db.alle('buchungen');
+    const dazu = [...aufrundungenVon(weg.map((b) => b.id), alle), ...ausgleicheVon(weg.map((b) => b.id), alle)];
+    await db.loesche('buchungen', [...weg, ...dazu].map((b) => b.id));
+  }
   return datensaetze;
 }
 

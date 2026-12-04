@@ -2,6 +2,7 @@
 // Zwischensummen und Kontoabstimmung (Etappe 2), "Noch erwartet" (Etappe 4) und die
 // Zeitleiste bis 2050 je Konto oder für "Alle Konten" (Etappe 5).
 
+import { teileKategorien, teileListe, teileMarke } from './teile-anzeige.js';
 import { h } from '../dom.js';
 import * as db from '../db.js';
 import {
@@ -15,7 +16,7 @@ import { oeffneBuchungsdialog } from './buchung-dialog.js';
 import { kuendigungsBereich } from './vertraege.js';
 import { notizKnopf, notizZeile } from './monatsnotiz.js';
 import { kuendigungsHinweise } from '../vertraege.js';
-import { vorgemerkteVonKonto, alsGebuchtMarkieren } from '../buchungen.js';
+import { vorgemerkteVonKonto, alsGebuchtMarkieren, zusammenfassen } from '../buchungen.js';
 import { sortiereKonten } from '../konten.js';
 import { verlaufGrafik } from './verlauf-grafik.js'; // D251
 import { faelligListe, budgetHinweise, zeitleiste, nurWirksam, mindestsaldoWarnungen, LETZTER_MONAT, prognoseJahresende, offeneTermine, terminWirkung, annahmeTitel, kopfWerte, gesamtVerlauf } from '../prognose.js';
@@ -343,7 +344,7 @@ function kontoKopf(konto, buchungen, abstimmungen, werte, monat) {
       // D147: mehrere vorgemerkte Buchungen auf einmal auf „gebucht“ setzen
       vorgemerkteVonKonto(konto.id, buchungen).length > 0 && h('button', {
         type: 'button', class: 'link-knopf klein vorgemerkt-buchen', onclick: () => vorgemerktDialog(konto, buchungen),
-      }, `Vorgemerkte buchen (${vorgemerkteVonKonto(konto.id, buchungen).length}) …`),
+      }, `Vorgemerkte buchen (${zusammenfassen(vorgemerkteVonKonto(konto.id, buchungen)).length}) …`),
       prognoseCent !== undefined && h('div', { class: 'klein' }, `${vergangen ? 'Stand Monatsende' : 'Prognose Monatsende'}${imMonat}: `,
         h('span', { class: (vergangen ? '' : 'annahme') + (prognoseCent < 0 ? ' negativ' : '') }, formatEuro(prognoseCent)),
         konto.mindestsaldoCent != null && prognoseCent < konto.mindestsaldoCent && h('span', { class: 'warn-text' }, ' – unter Mindestsaldo')),
@@ -382,7 +383,7 @@ function kontoKopf(konto, buchungen, abstimmungen, werte, monat) {
 
 /** D147: Liste der vorgemerkten Buchungen eines Kontos mit Häkchen → „Als gebucht markieren“ */
 function vorgemerktDialog(konto, buchungen) {
-  const liste = vorgemerkteVonKonto(konto.id, buchungen);
+  const liste = zusammenfassen(vorgemerkteVonKonto(konto.id, buchungen)); // D263: aufgeteilt = eine Zeile
   const haken = new Map();
   const knopfText = () => `${[...haken.values()].filter((x) => x.checked).length} von ${liste.length} ausgewählt`;
   const zaehler = h('p', { class: 'klein gedaempft' });
@@ -509,12 +510,14 @@ function buchungsliste(m, konto, konten, kategorien) {
   // Der "Stand" je Tag bleibt der Kontostand am Ende dieses Tages.
   // Standardmäßig nur die letzten 10 Buchungen – Umbuchungen zählen dabei nicht mit (D79);
   // "Alle anzeigen" zeigt den ganzen Monat.
-  const anzahl = m.tage.reduce((s, t) => s + t.buchungen.filter((b) => !istUmbuchung(b)).length, 0);
+  // D263: Teile einer aufgeteilten Buchung als eine Zeile
+  const tageZs = m.tage.map((t) => ({ ...t, buchungen: zusammenfassen(t.buchungen) }));
+  const anzahl = tageZs.reduce((s, t) => s + t.buchungen.filter((b) => !istUmbuchung(b)).length, 0);
   const schluessel = `${konto.id}|${m.erster}`;
   const alle = ansicht.alleAnzeigen === schluessel;
   let rest = alle ? Infinity : MAX_BUCHUNGEN;
   const auswahl = []; // [{ tag, zeilen: [{ buchung, stand }] }] – stand = Kontostand nach dieser Buchung
-  for (const tag of [...m.tage].reverse()) {
+  for (const tag of [...tageZs].reverse()) {
     if (rest <= 0) break;
     let stand = tag.standAbend;
     const zeilen = [];
@@ -583,20 +586,22 @@ function kontoTabelle(auswahl, tagesKopf, katName, kontoName) {
     } else {
       const unter = katName.get(b.kategorieId);
       partner = b.partner ?? '';
-      katText = [katName.get(unter?.elternId)?.name, unter?.name ?? 'Unbekannte Kategorie'].filter(Boolean).join(' › ');
+      katText = teileKategorien(b, katName) // D263
+        ?? [katName.get(unter?.elternId)?.name, unter?.name ?? 'Unbekannte Kategorie'].filter(Boolean).join(' › ');
     }
     return h('li', { role: 'row', class: b.art === 'umbuchung' ? 'ub-ausblendbar' : null, 'data-bid': b.id },
       h('button', { type: 'button', class: 'btab-zeile' + (b.art === 'umbuchung' ? ' umbuchung' : ''), onclick: () => oeffneBuchungsdialog(b) },
         h('span', { class: 'btab-zelle btab-status', title: b.status === 'vorgemerkt' ? 'vorgemerkt' : null }, b.status === 'vorgemerkt' ? 'v' : ''),
         h('span', { class: 'btab-zelle btab-partner', title: partner || null },
           partner ? h('span', { class: 'btab-partner-name' }, partner) : h('span', { class: 'gedaempft' }, '–'),
-          ungewoehnlichMarke(b), auslageMarke(b)), // D214
+          ungewoehnlichMarke(b), auslageMarke(b), teileMarke(b)), // D214, D263
         h('span', { class: 'btab-unter' },
           h('span', { class: 'btab-zelle btab-datum' }, formatDatum(b.datum)),
           h('span', { class: 'btab-zelle btab-kategorie', title: Array.isArray(katText) ? null : katText }, b.art !== 'umbuchung' && katPunkt(farbeVon(b.kategorieId, katName, farben)), katText),
           h('span', { class: 'btab-zelle btab-notiz', title: b.notiz || null }, b.notiz ?? '')),
         h('span', { class: 'btab-zelle btab-betrag betrag ' + (b.art === 'umbuchung' ? 'gedaempft' : wirkung > 0 ? 'plus' : '') },
-          (wirkung > 0 ? '+' : '') + formatEuro(wirkung))));
+          (wirkung > 0 ? '+' : '') + formatEuro(wirkung))),
+      teileListe(b, katName)); // D263
   };
   return h('div', { class: 'btab btab-konto nur-pc', role: 'table', 'aria-label': 'Buchungen dieses Monats' },
     h('div', { class: 'btab-kopf', role: 'row' },
@@ -620,7 +625,7 @@ function buchungsZeile(b, katName, kontoName, farben = farbenZuordnung([...katNa
     const unter = katName.get(b.kategorieId);
     const haupt = unter && katName.get(unter.elternId);
     // Empfänger/Absender steht immer vor der Kategorie
-    titel = [b.partner, unter?.name ?? 'Unbekannte Kategorie'].filter(Boolean).join(' · ');
+    titel = [b.partner, teileKategorien(b, katName) ?? unter?.name ?? 'Unbekannte Kategorie'].filter(Boolean).join(' · '); // D263
     unterzeile = [haupt?.name, b.notiz].filter(Boolean).join(' · ');
     titelHandy = b.partner || b.notiz || (b.art === 'einnahme' ? 'Einnahme' : 'Ausgabe');
   }
@@ -633,11 +638,12 @@ function buchungsZeile(b, katName, kontoName, farben = farbenZuordnung([...katNa
           b.art !== 'umbuchung' && katPunkt(farbeVon(b.kategorieId, katName, farben), katName.get(katName.get(b.kategorieId)?.elternId)?.name), // D155
           h('span', { class: 'nur-breit' }, titel), h('span', { class: 'nur-schmal', title: typeof titelHandy === 'string' ? titelHandy : null }, titelHandy),
           b.status === 'vorgemerkt' && h('span', { class: 'marke marke-vorgemerkt' }, 'vorgemerkt'),
-          ungewoehnlichMarke(b), auslageMarke(b)), // D214
+          ungewoehnlichMarke(b), auslageMarke(b), teileMarke(b)), // D214, D263
         unterzeile && h('span', { class: 'buchung-unter nur-breit' }, unterzeile)),
       h('span', { class: 'betrag ' + (b.art === 'umbuchung' ? 'gedaempft' : wirkung > 0 ? 'plus' : '') },
         (wirkung > 0 ? '+' : '') + formatEuro(wirkung)),
-    ));
+    ),
+    teileListe(b, katName)); // D263
 }
 
 /* ---------- Kontoabstimmung ---------- */
