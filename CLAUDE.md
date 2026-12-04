@@ -8,8 +8,10 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 
 ## Aktueller Stand
 - Alle Grundfunktionen sind fertig und online (GitHub Pages); seitdem Verbesserungsrunden auf Wunsch.
-- Letzte Entscheidung: D263, Cache-Version in sw.js: finanzapp-v157, Datenmodell-Version 30.
+- Letzte Entscheidung: D264, Cache-Version in sw.js: finanzapp-v158, Datenmodell-Version 30.
 - Tests mit `npm test`, alle grün. `tests/wegweiser.test.js` prüft, ob diese Zeile, der Wegweiser in DECISIONS.md und sw.js zum Code passen.
+- Noch nicht am echten Handy geprüft: Monatswechsel per Wischen (D200), Zurück-Taste schließt Dialoge (D176), Tempo mit vielen Daten;
+  Auslagen/Aufrunden/Ausgleich (D214–D216) noch nicht mit echten Daten und Abgleich zwischen zwei Geräten.
 
 ## Arbeitsweise (wichtig)
 - Nur umsetzen, was der Nutzer verlangt; nichts ungefragt vorbauen.
@@ -21,6 +23,10 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 - Bei Unklarheit nachfragen, nicht raten.
 - Details zu Datenmodell, Oberfläche und Rechenlogik stehen in SPEC.md – nur bei Bedarf lesen.
 - DECISIONS.md nur lesen, wenn eine konkrete D-Nummer gebraucht wird (gezielt suchen, nicht ganz lesen).
+  Der Abschnitt „Was gilt aktuell“ (erste ~60 Zeilen) fasst zusammen, was spätere Einträge aufgehoben haben.
+- Sparsam lesen: erst die Dateiliste unten nutzen, dann mit Grep gezielt suchen. Dateien über 25 KB
+  (style.css, views/annahmen, stammdaten, uebersicht, buchung-dialog, energie, vertraege, prognose, auswertung,
+  sync/abgleich, annahmen, buchungen) nur ausschnittweise lesen. README.md ist eine Anleitung für den Nutzer, nicht lesen.
 - Bei jeder neuen D-Nummer: Eintrag in DECISIONS.md, dort „Was gilt aktuell“ (Stand-Zeile, ggf. Liste) und die Zeile oben mitpflegen.
 
 ## Technik-Rahmen
@@ -41,21 +47,35 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 - Budgets gelten je Hauptkategorie und Konto; Projektausgaben zählen nicht gegen Budgets.
 
 ## Wo liegt was
-- `index.html`, `css/style.css` – Gerüst und gesamtes Design (Dark/Hell)
-- `sw.js` – Offline-Cache: bei jeder Änderung CACHE hochzählen, neue Dateien eintragen
-- `js/app.js` – Start, Tab-Umschaltung; `js/sperre.js`, `js/login.js` – App-Login/Passkey
-- `js/db.js` – IndexedDB mit Zwischenspeicher; `js/migrationen.js` – Datenmodell-Version, Migrationen
-- `js/prognose.js` – Prognose, Zeitleiste bis 2050; `js/termine.js` – Termine wiederkehrender Buchungen; `js/budgets.js` – Budgets (D258)
-- `js/rechnen.js` – Kontostände, Monatsübersicht; `js/buchungen.js` – Buchungen, Umbuchungen, Papierkorb
-- `js/annahmen.js`, `js/jahresbudget.js` – Budgets, wiederkehrende und geplante Buchungen bauen
-- `js/sync/` – Google-Drive-Abgleich mit Konfliktabfrage
-- `js/erkennung.js`, `js/abstimmhilfe.js`, `js/abschluss.js` – Hinweise ohne KI
-- `js/energie.js` – Abschlagsrechner Strom/Gas (D233), Ansicht `js/views/energie.js`
-- `js/auslagen.js` – Auslagen und Rückzahlungen (D214); Aufrunden und Ausgleich stecken in `js/buchungen.js` (D215/D216)
-- `js/ui.js`, `js/dom.js` – Dialoge, Umschalter, Meldungen, `h()`-Helfer
-- `js/views/*.js` – Ansicht je Tab/Bereich (uebersicht, alle-buchungen, annahmen, stammdaten …); `verlauf-grafik.js` – Monatsverlauf im Kontokopf (D251)
-- `js/testdaten.js` – erfundene Testdaten (nur auf localhost); `tests/` – Tests der reinen Funktionen
-- `SPEC.md` – fachliche Details; `DECISIONS.md` – alle Entscheidungen (D-Nummern)
+- `index.html`, `css/style.css` (Design Dark/Hell), `manifest.webmanifest`, `sw.js` (Offline-Cache: bei jeder Änderung CACHE hochzählen, neue Dateien eintragen)
+- `server.js` (lokaler Server, `npm start`), `tools/` (fake-drive für Abgleich-Tests, Icons erzeugen), `tests/` (Tests der reinen Funktionen)
+- **Start und Grundlagen** (`js/`): `app.js` Start, Tabs · `theme.js` Hell/Dunkel vor dem Zeichnen · `db.js` IndexedDB mit Zwischenspeicher ·
+  `migrationen.js` Datenmodell-Version und Migrationen · `startdaten.js` Start-Kategorien · `testdaten.js` erfundene Testdaten (nur localhost) ·
+  `dom.js` `h()`-Helfer · `ui.js` Dialoge, Rückfragen, Meldungen, Umschalter, Wischgeste · `format.js` Euro/Datum deutsch · `farben.js` Kategorie- und Kontofarben
+- **Rechnen** (`js/`): `rechnen.js` Kontostände, Monatsübersicht, `zaehltCent` · `prognose.js` Monatsprognose, Budgethinweise, Zeitleiste bis 2050 ·
+  `termine.js` Datums-Helfer, Termine wiederkehrender Buchungen · `budgets.js` Budgets je Kategorie/Konto, Vorschlag · `jahresbudget.js` Jahresbudget-Tranchen (D90) ·
+  `annahmen.js` Budgets, wiederkehrende/geplante Buchungen, Projekte bauen, Einstellungen · `auswertung.js` Filtern, Sortieren, Summen für Auswertungen ·
+  `rueckblick.js` Rückblick 6 Monate/Jahr
+- **Buchungen und Daten** (`js/`): `buchungen.js` Buchungen, Umbuchungen, Papierkorb, Aufrunden (D215), Ausgleich (D216), mehrere ändern ·
+  `auslagen.js` Auslagen/Rückzahlungen (D214) · `konten.js` Kontoreihenfolge · `kategorien.js` Unterkategorien verschieben/zusammenführen ·
+  `empfaenger.js` Empfänger vereinheitlichen · `relevant.js` Relevante Ausgaben · `vertraege.js` Verträge, Laufzeit, Kündigung · `energie.js` Abschlagsrechner Strom/Gas ·
+  `monatsnotizen.js` Monatsnotiz · `suche.js` Lupe (Suche über alles) · `belegliste.js` Belege-Übersicht · `archiv.js` alte Jahre archivieren ·
+  `export.js` CSV · `datensicherung.js` Backup-Vorschau · `verschluesselung.js` Sicherungsdatei mit Passwort
+- **Hinweise ohne KI** (`js/`): `erkennung.js` wiederkehrende Zahlungen, „↑ hoch“, Kategorie aus Notiz, Preisänderung · `abstimmhilfe.js` ·
+  `abschluss.js` Monatsabschluss · `jahreswechsel.js` Jahreswechsel-Check
+- **Login**: `login.js` Passwort-Regeln · `sperre.js` Passwort/Passkey · `views/sperre-ui.js` Anmeldebildschirm
+- **Drive** (`js/sync/`): `abgleich.js` Abgleich mit Konfliktabfrage, Backups, Archiv · `drive.js` Drive-Zugriff · `zusammenfuehren.js` zwei Stände zusammenführen
+- **Ansichten** (`js/views/`):
+  - Übersicht: `uebersicht.js` (Konten, Monatsansicht) · `kennzahlen.js` (Kasten oben, „Noch erwartet“) · `erkennung.js` (Hinweise oben) ·
+    `zeitleiste.js` · `posten-dialog.js` (Zukunftsposten ändern) · `verlauf-grafik.js` (Kontokopf) · `monatsnotiz.js`
+  - Auswertungen: `alle-buchungen.js` (Liste) · `auswertung-zustand.js` · `auswertung-filter.js` · `auswertung-analyse.js` · `rueckblick.js` ·
+    `auswahl-aendern.js` (mehrere ändern) · `belege.js` (Belege an Buchungen und Übersicht)
+  - Projekte: `projekte.js` · `relevant.js` · `auslagen.js`
+  - Annahmen: `annahmen.js` (Budgets, Wiederkehrende, Geplante) · `vertraege.js` · `energie.js`
+  - Stammdaten: `stammdaten.js` · `empfaenger.js` · `drive-bereich.js` (Drive, Export, Archiv)
+  - Übergreifend: `buchung-dialog.js` (Erfassen/Bearbeiten) · `teile-anzeige.js` (aufgeteilte Buchungen, D263) · `wisch-buchung.js` ·
+    `suche.js` (Lupe) · `sync-dialoge.js` (Rückfragen beim Abgleich, Wolke)
+- `SPEC.md` – fachliche Details; `DECISIONS.md` – alle Entscheidungen (D-Nummern); `README.md` – Anleitung für den Nutzer
 
 ## Komfort und Sicherheit
 - Schnellerfassung: Betrag, Kategorie, fertig. Datum Standard heute, Konto zuletzt benutzt.

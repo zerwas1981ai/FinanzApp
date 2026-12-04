@@ -303,10 +303,3 @@ export function filterBereich({ konten, kategorien, buchungen }, aktualisiere, n
 function feld(label, steuerelement, zusatz = null) {
   return h('label', { class: 'feld' }, h('span', { class: 'feld-label' }, label), steuerelement, zusatz);
 }
-
-function auswahlListe(optionen, wert, beiAenderung) {
-  const s = h('select', { onchange: (e) => beiAenderung(e.target.value) },
-    optionen.map((o) => h('option', { value: o.wert }, o.text)));
-  s.value = wert;
-  return s;
-}

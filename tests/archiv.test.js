@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { naechstesArchivJahr, archiviere, holeZurueck, letztesArchiv, archivKostenVon } from '../js/archiv.js';
+import { naechstesArchivJahr, archiviere, holeZurueck, letztesArchiv } from '../js/archiv.js';
 import { kontostand } from '../js/rechnen.js';
 import { baueBuchungen } from '../js/buchungen.js';
 
@@ -49,7 +49,6 @@ test('Archiv: Jahr archivieren – Kontostände bleiben gleich', () => {
   assert.equal(daten.geplant.find((x) => x.id === 'g2').erledigtAm, null);
   assert.deepEqual(eintrag.projekte, { p: 2000 });
   assert.equal(eintrag.anzahlBuchungen, 3);
-  assert.equal(archivKostenVon('p', daten.archive), 2000);
   assert.equal(letztesArchiv(daten).jahr, 2025);
 });
 

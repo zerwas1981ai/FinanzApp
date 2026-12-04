@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { benenneBelege } from '../js/relevant.js';
 import { relevantAlsCsv } from '../js/export.js';
-import { suche, suchWoerter } from '../js/suche.js';
+import { suche } from '../js/suche.js';
 import { vorgemerkteVonKonto, alsGebuchtMarkieren } from '../js/buchungen.js';
 
 test('D143: Belegname nach Empfänger, uploadete bleiben', () => {
@@ -51,7 +51,6 @@ test('D146: Suche über alle Bereiche, alle Wörter müssen passen', () => {
   assert.deepEqual(suche('badumbau', daten).projekt.map((t) => t.id), ['p1']);
   assert.deepEqual(suche('garantie', daten).relevant.map((t) => t.id), ['r1']);
   assert.equal(suche('   ', daten).buchung.length, 0);
-  assert.deepEqual(suchWoerter('  Strom  Abschlag '), ['strom', 'abschlag']);
 });
 
 test('D147: Vorgemerkte gesammelt buchen, Umbuchung mit beiden Hälften', () => {

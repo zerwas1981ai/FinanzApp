@@ -74,7 +74,7 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
    zuordnen, z. B. Umbau oder Urlaub; Gesamtkosten mit optionalem Rahmen.
    Projektausgaben zählen nicht gegen das Monatsbudget. (Ersetzt die
    früher geplanten Szenarien „Was wäre wenn“, siehe DECISIONS.md D51.)
-4. Annahmen (Umschalter Budgets · Wiederkehrende · Verträge · Geplante, D160/D191/D193): wiederkehrende Buchungen, Budgets für die Zukunft, geplante
+4. Annahmen (Umschalter Budgets · Wiederkehrende · Verträge · Energie · Geplante, D160/D191/D193/D233): wiederkehrende Buchungen, Budgets für die Zukunft, geplante
    Einmalbuchungen. Nur absolute Werte, KEINE Prozentsteigerungen oder
    Inflation. Ein/Aus-Schalter je Posten, um ihn für die Prognose
    auszuschalten, ohne etwas zu löschen.

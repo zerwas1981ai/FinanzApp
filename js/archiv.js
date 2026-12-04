@@ -132,8 +132,3 @@ export function holeZurueck(daten, eintrag, inhalt, jetzt = new Date().toISOStri
     archive: (daten.archive ?? []).filter((a) => a.id !== eintrag.id),
   };
 }
-
-/** Projektkosten aus archivierten Jahren (für projektZahlen) */
-export function archivKostenVon(projektId, archive = []) {
-  return archive.reduce((s, a) => s + (a.projekte?.[projektId] ?? 0), 0);
-}

@@ -4,31 +4,17 @@ Private Finanz-App für eine Person: Einnahmen und Ausgaben werden von Hand erfa
 mehrere Konten, Budgets, Prognose bis 2050. Läuft im Browser am PC und als installierte App auf Android.
 Daten liegen auf dem Gerät und in deinem Google Drive – nie im Programmcode.
 
-Stand: **15.11.2026** · Entscheidung **D216** · Datenmodell-Version **24** · Cache `finanzapp-v117` · 189 Tests.
-Ziele und Regeln: `CLAUDE.md` · fachliche Details: `SPEC.md` · alle Entscheidungen: `DECISIONS.md` · aktueller Stand: `NOTES.md`.
+Ziele, Regeln und aktueller Stand: `CLAUDE.md` · fachliche Details: `SPEC.md` · alle Entscheidungen: `DECISIONS.md`.
 
 ## Was die App kann (Überblick)
 
 | Tab | Inhalt |
 |---|---|
 | **Übersicht** | Kontostände heute, zum Monats- und Jahresende; Monatsansicht je Konto mit Tagesständen; Zukunftsmonate bis 2050; Hinweise (Budgets, Erkennung, Monatsabschluss) |
-| **Alle Buchungen** | Liste mit Filter und Sortierung, Analyse nach Kategorien oder Empfängern, Monats-/Jahresrückblick, Belege |
+| **Auswertungen** | Liste mit Filter und Sortierung, Analyse nach Kategorien oder Empfängern, Rückblick (6 Monate/Jahr), Belege |
 | **Projekte** | Projekte (z. B. Umbau, Urlaub), Relevante Ausgaben (z. B. für Garantie), **Auslagen** |
-| **Annahmen** | Budgets, wiederkehrende Buchungen, Verträge, geplante Einmalbuchungen |
-| **Stammdaten** | Konten, Kategorien, Empfänger, Daten & Sicherheit (Drive, App-Login, Export, Archiv), Notfall-Mappe, Papierkorb, Einstellungen |
-
-Neu in Runde 9:
-- **Auslagen (D214):** Ausgabe im Buchungsdialog unter „Weitere Angaben“ als „Auslage – bekomme ich zurück“ markieren;
-  die Rückzahlung bei der Einnahme zuordnen (die App schlägt passende Auslagen vor). Offene Auslagen und Rückzahlungen
-  zählen nicht als Ausgabe/Einnahme und nicht gegen Budgets. Übersicht unter Projekte → Auslagen.
-- **Aufrunden auf volle Euro (D215):** Stammdaten → Einstellungen → „Aufrunden auf volle Euro“ einschalten und die Konten
-  wählen (z. B. Girokonto → Sparkonto). Ausgaben mit Cent-Betrag bekommen dann eine Umbuchung über den Rest.
-- **Ausgaben automatisch ausgleichen (D216):** Stammdaten → Einstellungen → „Ausgaben automatisch ausgleichen“, z. B.
-  Ausgaben auf PayPal, ausgeglichen vom Girokonto. Jede PayPal-Ausgabe bekommt eine Umbuchung in gleicher Höhe;
-  sie zählt gegen das Budget auf dem Girokonto.
-
-Bei Aufrunden und Ausgleich steht im Buchungsdialog ein vorgewähltes Häkchen, das du im Einzelfall abwählen kannst.
-Die Umbuchung folgt ihrer Ausgabe beim Ändern, Löschen und Wiederherstellen. Bisherige Buchungen bleiben unverändert.
+| **Annahmen** | Budgets, wiederkehrende Buchungen, Verträge, Energie (Abschlagsrechner), geplante Einmalbuchungen |
+| **Stammdaten** | Konten, Kategorien, Empfänger, Daten & Sicherheit (Drive, App-Login, Export, Archiv), Papierkorb, Einstellungen |
 
 ## App starten (Windows)
 
@@ -114,7 +100,7 @@ sich die neue Version beim nächsten Öffnen mit Internet.
 ## Testdaten und „Neu beginnen“
 
 - **Testdaten** (erfundene Konten und Buchungen) gibt es nur beim Entwickeln auf `localhost`:
-  Stammdaten → **Testdaten** → laden bzw. wieder löschen. In der veröffentlichten App fehlt dieser Bereich.
+  Stammdaten → Umschalter **Testdaten** → laden bzw. wieder löschen. In der veröffentlichten App fehlt dieser Bereich.
 - **„Alles löschen und neu beginnen“** ist seit D140 ausgeblendet, weil die App mit echten Daten läuft.
   Zum Wiedereinblenden in `js/views/stammdaten.js` den Wert `ZEIGE_NEU_BEGINNEN` auf `true` setzen.
 
@@ -136,7 +122,7 @@ Google Drive abgeglichen. Auf einem weiteren Gerät beim ersten Start „Von Goo
 
 Stammdaten → Daten & Sicherheit → **Archiv alter Jahre**: Ein abgeschlossenes Jahr wandert – nur wenn du es auslöst –
 in eine eigene Datei in Google Drive; die Konten starten danach mit dem Jahresendstand. Unter
-„Alle Buchungen“ sind archivierte Jahre weiter in Liste und Analyse enthalten (nur lesen). Das
+„Auswertungen“ sind archivierte Jahre weiter in Liste und Analyse enthalten (nur lesen). Das
 zuletzt archivierte Jahr lässt sich von Hand zurückholen.
 
 ## Weitere Befehle
@@ -148,36 +134,7 @@ zuletzt archivierte Jahr lässt sich von Hand zurückholen.
 
 ## Ordner
 
-```
-index.html, manifest.webmanifest, sw.js   App-Rahmen und PWA-Dateien (sw.js: Offline-Cache, Version hochzählen)
-server.js                                  lokaler Testserver
-css/style.css                              Design (Hell/Dunkel)
-js/app.js, js/theme.js                     Start, Tab-Navigation, Hell/Dunkel
-js/db.js, js/migrationen.js                Datenbank (mit Zwischenspeicher), Versionen, Migrationen
-js/format.js, js/dom.js, js/ui.js          Euro-/Datumsformat, Bausteine der Oberfläche
-js/buchungen.js                            Buchungsregeln, Papierkorb, Aufrunden (D215), Ausgleich (D216)
-js/rechnen.js                              Kontostände, Monatssummen, Zählregel für Auslagen (zaehltCent)
-js/auslagen.js                             Auslagen und Rückzahlungen (D214)
-js/auswertung.js, js/rueckblick.js         Filter, Sortierung, Analysen, Monats-/Jahresrückblick
-js/prognose.js, js/annahmen.js             Budgets, wiederkehrende/geplante Buchungen, Projekte, Prognose
-js/jahresbudget.js                         Jahresbudgets in Tranchen (D90)
-js/vertraege.js                            Verträge, Kündigungsfristen (D148)
-js/erkennung.js, js/abstimmhilfe.js        Hinweise ohne KI: Erkennung, Ausreißer, Preisänderung, Abstimmhilfe
-js/abschluss.js                            Monatsabschluss-Checkliste (D206)
-js/empfaenger.js                           Empfänger vereinheitlichen und zusammenfassen (D205)
-js/kategorien.js, js/konten.js, js/farben.js  Kategorien verschieben/zusammenführen, Konto-Reihenfolge, Farben
-js/relevant.js, js/belegliste.js           Relevante Ausgaben, Belegliste
-js/monatsnotizen.js, js/suche.js           Monatsnotizen, Suche
-js/notfall.js                              Notfall-Mappe
-js/sync/                                   Google Drive: Anmeldung, Abgleich, Zusammenführen, Backups
-js/export.js, js/datensicherung.js         CSV-Export, Sicherungsdatei, Vorschau vor dem Wiederherstellen
-js/verschluesselung.js                     Sicherungsdatei mit Passwort (D212)
-js/login.js, js/sperre.js, js/archiv.js    App-Login (Passwort, Passkey), Archiv alter Jahre
-js/startdaten.js, js/testdaten.js          Kategorie-Startsatz, erfundene Testdaten (nur localhost)
-js/views/                                  die Tabs und Dialoge
-tests/                                     automatische Tests
-tools/                                     Hilfsskripte (App-Symbole, Drive-Attrappe für Tests)
-```
+Welche Datei wofür zuständig ist, steht in `CLAUDE.md` unter „Wo liegt was“.
 
 ## Wo liegen die Daten?
 

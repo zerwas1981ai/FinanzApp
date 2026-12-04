@@ -1,7 +1,7 @@
 // D90: Jahresbudgets in Tranchen (Zeitpunkt, Halbjahr, Quartale). Nur erfundene Testdaten.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tranchen, jahresbudgetJahr, trancheImMonat, budgetZeitraum } from '../js/jahresbudget.js';
+import { tranchen, jahresbudgetJahr, budgetZeitraum } from '../js/jahresbudget.js';
 import { monatsprognose, zeitleiste, budgetFuerMonat, budgetHinweise } from '../js/prognose.js';
 import { baueBudget } from '../js/annahmen.js';
 import { baueBuchungen } from '../js/buchungen.js';
@@ -15,9 +15,6 @@ test('Tranchen je Verteilung', () => {
   assert.deepEqual(tranchen(jb({ verteilung: 'halbjahr', betragCent: 1001 })).map((t) => t.betragCent), [500, 501]);
   assert.deepEqual(tranchen(jb({ verteilung: 'zeitpunkt', zeitpunktMonat: 5, betragCent: 1000 })), [{ monat: 5, betragCent: 1000 }]);
   assert.deepEqual(tranchen(jb({ verteilung: 'quartal', quartaleCent: [300, 0, 200, 100] })).map((t) => t.monat), [3, 9, 12]);
-  assert.equal(trancheImMonat(halb, '2027-06'), 60000);
-  assert.equal(trancheImMonat(halb, '2027-05'), 0);
-  assert.equal(trancheImMonat(halb, '2025-06'), 0, 'vor dem Startjahr');
   assert.deepEqual(budgetZeitraum(jb({ endJahr: 2028 })), ['2026-01', '2028-12']);
 });
 

@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D263 · Datenmodell 30 · DB-Struktur 13 · Cache finanzapp-v157
+**Stand:** D264 · Datenmodell 30 · DB-Struktur 13 · Cache finanzapp-v158
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -31,7 +31,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 **Aufbau der Oberfläche:**
 - Seitenüberschriften gibt es nicht mehr sichtbar; in der Übersicht steht „Übersicht“ im Kennzahlen-Kasten (D160, D164)
 - Haupt-Tab **Auswertungen** (bis D240 „Alle Buchungen“, intern weiter `buchungen`): Liste · Analyse · Rückblick · Belege (D179, D191, D240); Analyse mit „Drucken / PDF“ (D237); Rückblick wieder wie D156, jetzt als Umschalter statt Dialog (D240), mit 6 Monate · Jahr (D241, „Monat“ mit D244 ausgebaut) und Spalten untereinander (D241), Ø der 6 Vormonate mit Pfeil und Buchungen per Antippen (D242), diese drucken oder als CSV (D243)
-- Projekte: Umschalter Projekte · Relevante Ausgaben (D153, D161, D191)
+- Projekte: Umschalter Projekte · Relevante Ausgaben · Auslagen (D153, D161, D191, D214)
 - Annahmen: Umschalter Budgets · Wiederkehrende · Verträge · Energie · Geplante (D160, D191, D193, D233)
 - Die Untertabs (Projekte, Annahmen, Stammdaten) bleiben beim Scrollen oben fixiert (D193)
 - Stammdaten: Umschalter Konten · Kategorien · Empfänger · Daten & Sicherheit · Papierkorb · Einstellungen (D180, D205, D236)
@@ -3195,3 +3195,16 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   das Budget seiner Kategorie zählt. Kopieren (Dialog und Wischen) übernimmt die Teile; „Als wiederkehrend anlegen“ nicht.
 - Zähler am Untertab Papierkorb zählt jetzt wie die Liste (Umbuchung und aufgeteilte Buchung je einmal).
 - Datenversion 30 (`aufteilungId`, `teilNr`), damit eine alte App-Version die Felder beim Bearbeiten nicht still entfernt.
+
+## D264 – Aufräumen: Dokumentation aktuell, toter Code entfernt
+*Wunsch des Nutzers, 04.12.2026: Dokumentation prüfen, Ungenutztes entfernen, beim Lesen weniger Tokens verbrauchen*
+- **NOTES.md gelöscht** (Stand 15.11., überholt). Die noch offenen Handy-Prüfungen stehen in CLAUDE.md unter „Aktueller Stand“.
+- **CLAUDE.md:** „Wo liegt was“ nennt jetzt jede Datei mit einer Zeile; dazu Leseregeln (erst Dateiliste, dann gezielt suchen,
+  große Dateien nur ausschnittweise, README nicht lesen). So muss bei einem neuen Thema nicht erst gesucht werden.
+- **README.md:** Stand-Zeile, „Neu in Runde 9“ und die doppelte Ordnerliste entfernt (die Liste steht in CLAUDE.md);
+  Tab-Namen aktualisiert (Auswertungen, Energie, ohne Notfall-Mappe). Die Anleitungen bleiben.
+- SPEC.md (Energie unter Annahmen) und Wegweiser (Auslagen unter Projekte) ergänzt; veraltete Kopfkommentare in sechs Dateien korrigiert.
+- **Toter Code entfernt:** `auswahlListe` (auswertung-filter.js) und drei Funktionen, die nur noch Tests benutzten:
+  `archivKostenVon` (dieselbe Rechnung steckt in `projektZahlen`), `trancheImMonat`, `suchWoerter`.
+  Eine Prüfung aller Exporte ergab sonst keine ungenutzten Dateien oder Funktionen. DECISIONS.md bleibt in einem Stück,
+  weil sie ohnehin nur gezielt durchsucht wird.

@@ -1,5 +1,5 @@
-// D182/D185: ruhige Hinweise oben in der Übersicht – erkannte wiederkehrende Zahlungen und Archiv-Erinnerung.
-// Die App schlägt nur vor; angelegt oder archiviert wird erst nach einem Klick.
+// Ruhige Hinweise oben in der Übersicht: erkannte wiederkehrende Zahlungen (D182), Preisänderung (D203),
+// Monatsabschluss (D206) und Jahreswechsel-Check (D239). Die App schlägt nur vor; geändert wird erst nach einem Klick.
 
 import { h } from '../dom.js';
 import * as db from '../db.js';

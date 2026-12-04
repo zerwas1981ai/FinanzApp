@@ -33,13 +33,6 @@ export function tranchen(b) {
   return [];
 }
 
-/** Geplanter Tranchenbetrag eines Jahresbudgets in einem Monat ("JJJJ-MM"), ohne Übertrag */
-export function trancheImMonat(b, monat) {
-  if (!giltImJahr(b, Number(monat.slice(0, 4)))) return 0;
-  const m = Number(monat.slice(5, 7));
-  return tranchen(b).filter((t) => t.monat === m).reduce((s, t) => s + t.betragCent, 0);
-}
-
 /**
  * Wirkung eines Jahresbudgets in einem Jahr.
  * ausgabe(monat 1..12): erwartete Ausgaben dieser Kategorie auf diesem Konto im Monat

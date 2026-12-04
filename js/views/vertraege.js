@@ -1,4 +1,4 @@
-// D148: Bereich „Verträge“ im Tab Projekte (zwischen den Projekten und den relevanten Ausgaben).
+// D148: Bereich „Verträge“ im Tab Annahmen (Umschalter, D193).
 // Ein Vertrag ist eine Klammer um mehrere Zahlungen: wiederkehrende und normale Buchungen werden
 // ihm über das Feld „Vertrag“ zugeordnet. Dazu Laufzeit, Kündigungsfrist, Erinnerung und Unterlagen.
 

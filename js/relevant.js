@@ -1,4 +1,4 @@
-// Relevante Ausgaben (D74): eine Sammelliste wichtiger Ausgaben unten im Tab "Projekte".
+// Relevante Ausgaben (D74): eine Sammelliste wichtiger Ausgaben (Tab Projekte → Relevante Ausgaben).
 // Reine Funktionen ohne Datenbank – mit `npm test` geprüft.
 //
 // Zwei Quellen:

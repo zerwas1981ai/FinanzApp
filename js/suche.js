@@ -16,9 +16,6 @@ export const BEREICHE = [
 
 const klein = (text) => String(text ?? '').toLocaleLowerCase('de');
 
-/** Suchbegriff in Wörter zerlegen; ein Treffer muss alle Wörter enthalten (Groß/klein egal) */
-export const suchWoerter = (begriff) => klein(begriff).split(/\s+/).filter(Boolean);
-
 const ZAHL = '\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d+(?:,\\d{1,2})?';
 /** "1.200,50" → 120050 Cent (Zahl nur so, wie sie in der Suche vorkommt) */
 function centAus(text) {

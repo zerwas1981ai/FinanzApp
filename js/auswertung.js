@@ -1,4 +1,4 @@
-// Filtern, Sortieren und Auswerten von Buchungen (Tab "Alle Buchungen").
+// Filtern, Sortieren und Auswerten von Buchungen (Tab "Auswertungen", bis D240 "Alle Buchungen").
 // Reine Funktionen ohne Datenbank – mit `npm test` geprüft.
 //
 // Ein "Eintrag" ist eine Zeile der Liste:

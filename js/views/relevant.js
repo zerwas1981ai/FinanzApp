@@ -1,4 +1,4 @@
-// Block "Relevante Ausgaben" unten im Tab "Projekte" (D74).
+// Bereich "Relevante Ausgaben" im Tab "Projekte" (D74, Umschalter D153).
 // Eigene Einträge (auch weit zurück) plus echte Ausgaben mit Häkchen "Relevante Ausgabe".
 // Eigene Einträge zählen nirgends mit (kein Konto, kein Budget, keine Prognose).
 

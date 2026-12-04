@@ -1,4 +1,5 @@
-// Tab "Stammdaten": Konten und Kategorien verwalten, Testdaten laden/löschen.
+// Tab "Stammdaten": Umschalter Konten · Kategorien · Empfänger · Daten & Sicherheit · Papierkorb · Einstellungen;
+// Testdaten laden/löschen (nur localhost).
 
 import { h } from '../dom.js';
 import * as db from '../db.js';
