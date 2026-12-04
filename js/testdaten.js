@@ -105,6 +105,7 @@ export async function ladeTestdaten() {
   wiederkehrend('kfz', 'Kfz-Versicherung', 'ausgabe', giro, 48000, 'jaehrlich', `${Number(heute.slice(0, 4)) + 1}-01-10`, { kategorieId: kat('Versicherungen', 'Kfz-Versicherung') });
   // D265: Kreditrate und jährliche Sondertilgung (erfunden; zählen nicht gegen das Wohnen-Budget)
   wiederkehrend('kreditrate', 'Hauskredit', 'ausgabe', giro, 60000, 'monatlich', tag(monate[0], 28), { kategorieId: kat('Wohnen', 'Rate Finanzierung'), ohneBudget: true, partner: '' });
+  wiederkehrend('bausparrate', 'Bauspardarlehen', 'ausgabe', giro, 35000, 'monatlich', tag(monate[0], 15), { kategorieId: kat('Wohnen', 'Bausparvertrag'), ohneBudget: true }); // D269
   wiederkehrend('sondertilgung', 'Sondertilgung Hauskredit', 'ausgabe', tagesgeld, 300000, 'jaehrlich', `${Number(heute.slice(0, 4)) + 1}-11-15`, { kategorieId: kat('Wohnen', 'Rate Finanzierung'), ohneBudget: true });
   /* ---------- Verträge (D148, erfunden) ---------- */
   // Internet: 24 Monate ab vor knapp 2 Jahren → Kündigungsfrist naht (Hinweis oben in der Übersicht)
@@ -176,6 +177,7 @@ export async function ladeTestdaten() {
     [20, 'ausgabe', giro, 7190, 'Lebensmittel', 'Supermarkt', ''],
     [27, 'ausgabe', giro, 3999, 'Lebensmittel', 'Supermarkt', ''],
     [28, 'ausgabe', giro, 60000, 'Wohnen', 'Rate Finanzierung', 'Hauskredit', 'kreditrate'], // D265
+    [15, 'ausgabe', giro, 35000, 'Wohnen', 'Bausparvertrag', 'Bauspardarlehen', 'bausparrate'], // D269
   ];
 
   const datensaetze = [];
@@ -187,7 +189,7 @@ export async function ladeTestdaten() {
       // Supermarkt abwechselnd bei zwei erfundenen Märkten, ein Einkauf je Monat ohne Angabe
       const supermarkt = { 6: 'Supermarkt Muster', 13: 'Discounter Beispiel', 20: 'Supermarkt Muster', 27: '' };
       const partner = unter === 'Supermarkt' ? supermarkt[t] : (PARTNER[unter] ?? '');
-      const eingabe = { art, betragCent, datum, kontoId: k.id, notiz, partner, status: 'gebucht', ohneBudget: wkSchluessel === 'kreditrate' };
+      const eingabe = { art, betragCent, datum, kontoId: k.id, notiz, partner, status: 'gebucht', ohneBudget: ['kreditrate', 'bausparrate'].includes(wkSchluessel) };
       if (art === 'umbuchung') eingabe.gegenkontoId = unter.id;
       else {
         eingabe.kategorieId = kat(haupt, unter);
@@ -228,7 +230,8 @@ export async function ladeTestdaten() {
   // Startpunkt: Restschuld vor dem ersten Testmonat; nach zwei Monaten ein Stand laut Bank mit 3,12 € Abweichung
   if (wk.kreditrate) {
     const kreditTest = {
-      id: crypto.randomUUID(), art: 'annuitaet', name: 'Hauskredit (Test)', sollzinsProzent: 1.85, endeAm: `${jahr + 2}-06-30`,
+      id: crypto.randomUUID(), art: 'annuitaet', name: 'Hauskredit (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 1.85, endeAm: `${jahr + 2}-06-30`,
+      entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null,
       staende: [{ datum: plusTage(`${monate[0]}-01`, -1), restschuldCent: 8500000 }],
       ratenIds: [wk.kreditrate.id], sondertilgungIds: wk.sondertilgung ? [wk.sondertilgung.id] : [],
       notiz: 'Erfundener Testkredit', erstelltAm: jetzt, geaendertAm: jetzt, testdaten: true,
@@ -237,6 +240,16 @@ export async function ladeTestdaten() {
     const zweiter = plan.monate[1];
     if (zweiter) kreditTest.staende.push({ datum: monatsende(`${zweiter.monat}-01`), restschuldCent: zweiter.restschuldCent - 312 });
     await db.speichere('finanzierungen', kreditTest);
+  }
+  // D269: Bauspardarlehen ohne festes Ende, mit Jahresentgelt im Januar und Zulage im Mai (erfunden)
+  if (wk.bausparrate) {
+    await db.speichere('finanzierungen', {
+      id: crypto.randomUUID(), art: 'bauspardarlehen', name: 'Bauspardarlehen (Test)', gruppe: 'Haus (Test)', sollzinsProzent: 2.35, endeAm: null,
+      entgeltCent: 2400, entgeltMonat: 1, zulageCent: 7000, zulageMonat: 5,
+      staende: [{ datum: plusTage(`${monate[0]}-01`, -1), restschuldCent: 1800000 }],
+      ratenIds: [wk.bausparrate.id], sondertilgungIds: [],
+      notiz: 'Erfundenes Bauspardarlehen', erstelltAm: jetzt, geaendertAm: jetzt, testdaten: true,
+    });
   }
 
   /* ---------- Budgets ---------- */

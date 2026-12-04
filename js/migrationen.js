@@ -23,7 +23,7 @@
 import { neueKategorie, INVESTITIONEN_UNTER, BARGELD_UNTER } from './startdaten.js';
 import { startReihenfolge } from './konten.js';
 
-export const DATENMODELL_VERSION = 31;
+export const DATENMODELL_VERSION = 32;
 
 /** Standard-Schwellen für Budgethinweise (in den Stammdaten änderbar) */
 export const STANDARD_EINSTELLUNGEN = Object.freeze({ id: 'hinweise', monate: 3, prozent: 10 });
@@ -355,6 +355,22 @@ export const MIGRATIONEN = [
       + 'Alte App-Versionen lesen diesen Stand nicht mehr.',
     migriere(daten) {
       daten.finanzierungen ??= [];
+      return daten;
+    },
+  },
+  {
+    nach: 32,
+    beschreibung: 'Hausfinanzierung Schritt 2 (D269): Finanzierungen bekommen "gruppe" (Klammer wie „Haus“), Jahresentgelt '
+      + '("entgeltCent", "entgeltMonat") und staatliche Zulage ("zulageCent", "zulageMonat"); Art "bauspardarlehen" ohne festes Ende. '
+      + 'Alte App-Versionen lesen diesen Stand nicht mehr.',
+    migriere(daten) {
+      for (const f of daten.finanzierungen ?? []) {
+        f.gruppe ??= '';
+        f.entgeltCent ??= 0;
+        f.entgeltMonat ??= null;
+        f.zulageCent ??= 0;
+        f.zulageMonat ??= null;
+      }
       return daten;
     },
   },

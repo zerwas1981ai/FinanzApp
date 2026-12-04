@@ -1958,3 +1958,7 @@ li.wisch-aktiv.wisch-bereit::before { opacity: 1; }
   .finanzierung .tabelle th, .finanzierung .tabelle td { padding: 7px 4px; }
   .tilgung-monat td:first-child { padding-left: 16px; }
 }
+/* D269: Klammer „Finanzierung“ (z. B. Haus) – Kopf mit Monatsrate und Restschuld gesamt */
+.finanzierung-gruppen { display: grid; gap: 14px; }
+.finanzierung-gruppe-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.finanzierung-gruppe-name { font-size: .95rem; margin: 4px 0 6px; color: var(--text-2); }

@@ -42,9 +42,10 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
   Vorschläge (Abschlag bis zur Abrechnung, Abschlag fürs neue Jahr = Kosten ÷ 12, auf volle Euro aufgerundet) werden
   erst nach Klick übernommen (neue Betragsstufe bzw. geplante Einmalbuchung). Erinnerung „Zählerstände eingetragen“ als
   Punkt im Monatsabschluss, der dafür schon am Monatsletzten erscheint (D238).
-- Finanzierung (D265, Projekte → Finanzierung): Annuitätendarlehen mit Name, Sollzins (%), läuft bis, Ständen laut Bank
-  (erster = Startpunkt), verknüpften wiederkehrenden Buchungen für Rate und Sondertilgungen. Tilgungsplan je Monat (30/360),
-  Restschuld am Laufzeitende, Abweichung zu späteren Ständen laut Bank.
+- Finanzierung (D265, Projekte → Finanzierung): Annuitäten- oder Bauspardarlehen (D269) mit Name, Finanzierung (Klammer wie
+  „Haus“), Sollzins (%), läuft bis (beim Bauspardarlehen optional), Ständen laut Bank (erster = Startpunkt), verknüpften
+  wiederkehrenden Buchungen für Rate und Sondertilgungen, Jahresentgelt und Zulage (Betrag, Monat). Tilgungsplan je Monat
+  (30/360), Restschuld heute tagesgenau (D268), am Laufzeitende bzw. „abbezahlt“, Abweichung zu späteren Ständen laut Bank.
 - Wiederkehrende Buchung: Intervall (wöchentlich/zweiwöchentlich/monatlich/vierteljährlich/halbjährlich/jährlich, D197, D245),
   Tag im Monat (wie erster Termin, Beginn = 1. (D246), Mitte = 15., 3 Tage vor Monatsende, Monatsletzter; D245), Start, optional Ende, Wertänderungen ab Datum, feste Abweichung je
   Kalendermonat (jedes Jahr, D94), einzelne Monate überspringen oder verschieben;

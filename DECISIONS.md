@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D268 · Datenmodell 31 · DB-Struktur 14 · Cache finanzapp-v161
+**Stand:** D269 · Datenmodell 32 · DB-Struktur 14 · Cache finanzapp-v162
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -48,6 +48,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Wiederkehrende Ausgaben: Schalter „Zählt gegen Budget“ (D262)
 - Ausgaben auf mehrere Kategorien aufteilen: eine Zeile mit ✂ zum Aufklappen, intern ein Datensatz je Teil (D263)
 - Hausfinanzierung, Schritt 1: Annuitätendarlehen mit Tilgungsplan unter Projekte → Finanzierung; Sollzins aus dem Vertrag ist die einzige erlaubte Prozentzahl (D265); ein Stand gilt genau an seinem Datum (D267); Restschuld heute tagesgenau (D268)
+- Hausfinanzierung, Schritt 2: Bauspardarlehen (bis abbezahlt, Jahresentgelt, Zulage), Klammer „Finanzierung“ wie „Haus“ mit Gesamtsummen, Vorschlag „Ende der Rate eintragen“ (D269)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3267,3 +3268,24 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - Jede Monatszeile hat ein `datum` (Tag der letzten Zahlung im Monat, ohne Zahlung Monatsende). „Seit …“ (bisher) und „Noch bis
   Laufzeitende“ trennen nach diesem Tag statt nach dem Monat. Neben der Restschuld steht die nächste Rate mit Datum und Tilgung.
 - Zwischen zwei Raten bleibt die Restschuld gleich (der Zins wird mit der Rate verrechnet, wie bei der Bank).
+
+## D269 – Hausfinanzierung, Schritt 2: Bauspardarlehen und Klammer „Finanzierung“
+*Besprochen mit dem Nutzer, 04.12.2026: Bausparvertrag 1 und 2 in der Darlehensphase*
+- Neue Art **Bauspardarlehen** (neben dem Annuitätendarlehen): gleiche Rechnung wie D265/D267/D268 (gleichbleibende Rate,
+  Zins monatlich = Restschuld × Sollzins ÷ 12, Rest Tilgung). **Kein festes Ende nötig:** läuft, bis es abbezahlt ist
+  (längstens bis Ende 2050, wie die Prognose); die letzte Rate ist nur noch der Rest.
+- **Jahresentgelt** (Betrag, Monat; beim Nutzer im Januar) wird dem Darlehenskonto belastet und **erhöht die Restschuld**.
+- **Staatliche Zulage** (Betrag pro Jahr, Monat; beim Nutzer im Mai, immer gleich hoch) geht direkt an die Bausparkasse und
+  **tilgt wie eine Sondertilgung** – keine Einnahme auf den Konten. Fällt sie im letzten Jahr anders aus, korrigiert das
+  der nächste Stand laut Bank. Bausparvertrag 3 (Schritt 3) bekommt keine Zulage.
+- Tabelle: Spalte „Sondertilg./Zulage“ und „Entgelt“ (am Handy ausgeblendet; „Tilgung*“ enthält dann Sondertilgung und Zulage).
+  Summen „Tilgung“ enthalten die Zulage, Entgelte stehen extra.
+- **Vorschlag „Ende der Rate eintragen“** (Wunsch des Nutzers): Läuft die einzige verknüpfte Rate über „abbezahlt“ bzw. das
+  Laufzeitende hinaus, zeigt die App den letzten Termin; ein Klick setzt dort das Ende der wiederkehrenden Buchung –
+  beim Abbezahlen mit dem kleineren letzten Betrag nur für diesen Termin (`endeVorschlag`, `mitEndeDerRate`). Gilt auch für
+  den Hauptkredit (Rate endet mit dem Laufzeitende).
+- **Klammer „Finanzierung“** (Wunsch des Nutzers, schon jetzt einfach): Feld „Gehört zu Finanzierung“ (`gruppe`, z. B. „Haus“).
+  Die Liste zeigt je Finanzierung **Monatsrate gesamt** (aktuelle Raten der laufenden Bausteine) und **Restschuld heute gesamt**,
+  darunter die Bausteine. Zeitleiste, Grafik und „schuldenfrei am …“ folgen mit Schritt 5.
+- Oben rechts zeigt jede Zeile die Restschuld heute (auch wenn „abbezahlt“ erst in der Zukunft liegt).
+- Knopf „+ Darlehen“ (statt „+ Kredit“), Dialog mit Art. Datenversion 32 (gruppe, entgeltCent/-Monat, zulageCent/-Monat).

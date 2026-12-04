@@ -1,7 +1,8 @@
 // Tests zu D265 (Hausfinanzierung, Schritt 1: Annuitätendarlehen) – nur erfundene Testdaten
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { monatsZins, zahlungen, tilgungsplan, baueFinanzierung, parseProzent } from '../js/finanzierung.js';
+import { monatsZins, zahlungen, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere } from '../js/finanzierung.js';
+import { termine } from '../js/termine.js';
 import { migriereDaten, DATENMODELL_VERSION } from '../js/migrationen.js';
 
 const rate = { id: 'w-rate', art: 'ausgabe', kontoId: 'k1', start: '2026-01-01', intervall: 'monatlich', tagRegel: 'datum', stufen: [{ ab: '2026-01-01', betragCent: 100000 }] };
@@ -164,8 +165,80 @@ test('Eingaben prüfen und Datensatz bauen', () => {
   assert.throws(() => parseProzent('zwei'), /Zahl/);
 });
 
-test('Migration auf Version 31 legt die Sammlung „finanzierungen“ an', () => {
-  assert.equal(DATENMODELL_VERSION, 31);
+test('Migration auf Version 31 legt die Sammlung „finanzierungen“ an; 32 ergänzt gruppe, Entgelt und Zulage', () => {
+  assert.equal(DATENMODELL_VERSION, 32);
   const { daten } = migriereDaten({ version: 30, buchungen: [] });
   assert.deepEqual(daten.finanzierungen, []);
+  const { daten: d32 } = migriereDaten({ version: 31, finanzierungen: [{ id: 'f', art: 'annuitaet', name: 'K' }] });
+  assert.deepEqual(d32.finanzierungen[0], { id: 'f', art: 'annuitaet', name: 'K', gruppe: '', entgeltCent: 0, entgeltMonat: null, zulageCent: 0, zulageMonat: null });
+});
+
+/* ---------- D269: Schritt 2 – Bauspardarlehen ---------- */
+
+const bsRate = { id: 'w-bs', art: 'ausgabe', kontoId: 'k1', start: '2026-01-15', intervall: 'monatlich', tagRegel: 'datum', stufen: [{ ab: '2026-01-15', betragCent: 50000 }] };
+const bauspar = {
+  id: 'f2', art: 'bauspardarlehen', name: 'Bauspar Test', gruppe: 'Haus', sollzinsProzent: 2.5, endeAm: null,
+  staende: [{ datum: '2025-12-31', restschuldCent: 2000000 }], ratenIds: ['w-bs'], sondertilgungIds: [],
+  entgeltCent: 2400, entgeltMonat: 1, zulageCent: 7000, zulageMonat: 5,
+};
+
+test('D269: Bauspardarlehen ohne Ende läuft bis abbezahlt; Entgelt erhöht, Zulage senkt die Restschuld', () => {
+  const p = tilgungsplan(bauspar, { wiederkehrend: [bsRate], buchungen: [] }, '2026-03-10');
+  const jan = p.monate[0];
+  assert.equal(jan.zinsCent, monatsZins(2000000, 2.5));
+  assert.equal(jan.entgeltCent, 2400);
+  assert.equal(jan.restschuldCent, 2000000 - (50000 - jan.zinsCent) + 2400);
+  const mai = p.monate.find((m) => m.monat === '2026-05');
+  const apr = p.monate.find((m) => m.monat === '2026-04');
+  assert.equal(mai.zulageCent, 7000);
+  assert.equal(mai.restschuldCent, apr.restschuldCent - mai.tilgungCent - 7000);
+  assert.ok(p.abbezahltMonat && p.abbezahltMonat < '2030-12', `abbezahlt ${p.abbezahltMonat}`);
+  assert.equal(p.restschuldAmEndeCent, 0);
+  assert.equal(p.nachEnde, 0);
+  const letzte = p.monate.at(-1);
+  assert.ok(letzte.rateCent < 50000 && letzte.rateCent > 0, 'letzte Rate kleiner');
+  // Summen: Tilgung enthält die Zulagen, Entgelte extra
+  const z = p.monate.reduce((s, m) => s + m.tilgungCent + m.sondertilgungCent + m.zulageCent, 0);
+  const e = p.monate.reduce((s, m) => s + m.entgeltCent, 0);
+  assert.equal(z - e, 2000000);
+  assert.equal(p.bisher.entgeltCent + p.nochBisEnde.entgeltCent, e);
+});
+
+test('D269: Vorschlag „Ende der Rate“ – letzter Termin, kleinere letzte Rate nur für diesen Termin', () => {
+  const daten = { wiederkehrend: [bsRate], buchungen: [] };
+  const p = tilgungsplan(bauspar, daten, '2026-03-10');
+  const v = endeVorschlag(bauspar, p, daten);
+  assert.equal(v.grund, 'abbezahlt');
+  assert.equal(v.termin.slice(0, 7), p.abbezahltMonat);
+  assert.equal(v.letzteCent, p.monate.at(-1).rateCent);
+  const neu = mitEndeDerRate(v);
+  assert.equal(neu.ende, v.termin);
+  const t = termine(neu, '2026-01-01', '2040-12-31');
+  assert.equal(t.at(-1).termin, v.termin);
+  assert.equal(t.at(-1).betragCent, v.letzteCent);
+  // Danach: kein Vorschlag mehr
+  const p2 = tilgungsplan(bauspar, { wiederkehrend: [neu], buchungen: [] }, '2026-03-10');
+  assert.equal(p2.abbezahltMonat, p.abbezahltMonat);
+  assert.equal(endeVorschlag(bauspar, p2, { wiederkehrend: [neu] }), null);
+  // Kredit mit Laufzeitende: Rate endet mit dem letzten Termin bis zum Laufzeitende, Betrag bleibt
+  const k = endeVorschlag(kredit, tilgungsplan(kredit, { wiederkehrend: [rate], buchungen: [] }, '2026-03-10'), { wiederkehrend: [rate] });
+  assert.deepEqual([k.grund, k.termin, k.letzteCent], ['laufzeit', '2029-06-01', null]);
+  assert.equal(endeVorschlag(kredit, tilgungsplan(kredit, { wiederkehrend: [mitEndeDerRate(k)], buchungen: [] }, '2026-03-10'), { wiederkehrend: [mitEndeDerRate(k)] }), null);
+});
+
+test('D269: Klammer „Haus“ – Restschuld heute und Monatsrate zusammen', () => {
+  const daten = { wiederkehrend: [rate, bsRate], buchungen: [] };
+  const g = gruppiere([{ ...kredit, gruppe: 'Haus' }, bauspar, { ...kredit, id: 'f3', name: 'Auto' }], daten, '2026-03-10');
+  assert.deepEqual(g.map((x) => [x.name, x.bausteine.length]), [['Haus', 2], ['', 1]]);
+  const haus = g[0];
+  assert.equal(haus.restschuldHeuteCent, haus.bausteine.reduce((s, b) => s + b.plan.restschuldHeuteCent, 0));
+  assert.equal(haus.rateCent, 150000);
+});
+
+test('D269: Bauspardarlehen prüfen – Ende optional, Entgelt/Zulage brauchen einen Monat', () => {
+  const ok = { art: 'bauspardarlehen', name: 'BSV 1', sollzinsProzent: 2.5, endeAm: '', staende: [{ datum: '2025-12-31', restschuldCent: 1 }], ratenIds: ['a'], zulageCent: 7000, zulageMonat: 5, gruppe: ' Haus ' };
+  const f = baueFinanzierung(ok);
+  assert.deepEqual([f.art, f.endeAm, f.zulageCent, f.zulageMonat, f.entgeltCent, f.entgeltMonat, f.gruppe], ['bauspardarlehen', null, 7000, 5, 0, null, 'Haus']);
+  assert.throws(() => baueFinanzierung({ ...ok, entgeltCent: 2400 }), /Jahresentgelt: bitte den Monat/);
+  assert.throws(() => baueFinanzierung({ ...ok, art: 'annuitaet' }), /bis wann/);
 });
