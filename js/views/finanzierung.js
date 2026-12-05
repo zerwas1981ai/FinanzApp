@@ -8,6 +8,7 @@
 // D277: Zwischenfinanzierung mit Monatstabelle und Sondertilgungen. D278: wiederkehrende Zahlungen per Suchfeld wählen.
 // D279: Reihenfolge per ▲/▼, Umschalter „Bausteine · Belastung“ (monatliche Belastung aller Bausteine).
 // D280: Kürzel je Baustein (Spaltenkopf der Belastung). D281: Kürzel bis 10 Zeichen, ▲/▼ vor den Beträgen, Beträge ganz rechts.
+// D282: Restschuld und Belastung mit Minus (rot) wie negative Kontostände; Tilgungspläne ohne Vorzeichen.
 
 import { h } from '../dom.js';
 import * as db from '../db.js';
@@ -26,6 +27,8 @@ const monatText = (m) => formatMonat(Number(m.slice(0, 4)), Number(m.slice(5, 7)
 // Am Handy kurz: „09/2026“
 const monatZelle = (m) => [h('span', { class: 'nur-breit' }, monatText(m)), h('span', { class: 'nur-schmal' }, `${m.slice(5, 7)}/${m.slice(0, 4)}`)];
 const prozentText = (x) => `${x.toLocaleString('de-DE', { maximumFractionDigits: 3 })} %`;
+/** D282: Schuld bzw. Belastung als negativer Betrag (rot); 0 ohne Vorzeichen */
+const minus = (cent, attr = {}) => h('strong', { ...attr, class: [attr.class, cent > 0 ? 'negativ' : ''].filter(Boolean).join(' ') }, formatEuro(-cent));
 const MONATSNAMEN = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
 /**
@@ -51,8 +54,8 @@ export function finanzierungBereich(daten) {
       h('div', { class: 'finanzierung-gruppe-kopf' },
         h('strong', { class: 'finanzierung-gruppe-titel' }, g.name),
         h('span', { class: 'finanzierung-gruppe-werte' },
-          h('span', {}, `Belastung ${MONATSNAMEN[Number(heute.slice(5, 7)) - 1]} `, h('strong', {}, formatEuro(g.rateCent))),
-          h('span', {}, 'Restschuld heute ', h('strong', { class: 'betrag' }, formatEuro(g.restschuldHeuteCent))))),
+          h('span', {}, `Belastung ${MONATSNAMEN[Number(heute.slice(5, 7)) - 1]} `, minus(g.rateCent)),
+          h('span', {}, 'Restschuld heute ', minus(g.restschuldHeuteCent, { class: 'betrag' })))),
       zeilen);
   };
   const kopf = h('div', { class: 'bereich-kopf' },
@@ -112,13 +115,13 @@ function reihenfolgeKnoepfe(f) {
 function belastungTabelle(daten, heute) {
   const b = belastung(alleBausteine, daten, heute);
   if (!b.monate.length) return h('p', { class: 'leer' }, 'Ab diesem Monat sind keine Zahlungen mehr geplant.');
-  const zelle = (cent) => h('td', {}, cent ? formatEuro(cent) : '–');
+  const zelle = (cent) => h('td', { class: cent ? 'negativ' : '' }, cent ? formatEuro(-cent) : '–'); // D282
   return h('div', { class: 'tabelle-rahmen' }, h('table', { class: 'tabelle tilgungsplan belastung' },
     h('thead', {}, h('tr', {}, h('th', {}, 'Monat'), ...b.bausteine.map((f) => h('th', { title: f.name }, f.kuerzel || f.name)), h('th', {}, 'Gesamt'))), // D280
     h('tbody', {}, b.monate.map((m) => h('tr', { class: 'tilgung-monat' + (m.monat === heute.slice(0, 7) ? ' jetzt' : '') },
       h('td', {}, ...monatZelle(m.monat)),
       ...m.je.map(zelle),
-      h('td', {}, h('strong', {}, formatEuro(m.gesamtCent))))))));
+      h('td', {}, minus(m.gesamtCent)))))));
 }
 
 /** Eine aufklappbare Zeile je Darlehen */
@@ -134,12 +137,12 @@ function kreditZeile(f, p, daten, heute) {
   const angaben = [
     // D274: nur die Kennzahlen aus der Kopfzeile; Vertragsdaten stehen unter „Bearbeiten“, Hinweise nur bei Bedarf
     !zahlungText(f.ratenIds) && angabe('Achtung', h('span', { class: 'warn-text' }, '⚠ Die wiederkehrende Buchung mit der Rate fehlt – bitte unter „Bearbeiten“ wählen.')),
-    !vorbei && angabe(`Restschuld heute (${formatDatum(heute)})`, h('strong', {}, formatEuro(p.restschuldHeuteCent)),
+    !vorbei && angabe(`Restschuld heute (${formatDatum(heute)})`, minus(p.restschuldHeuteCent),
       p.naechste ? h('span', { class: 'klein gedaempft' }, ` · nächste Rate ${formatDatum(p.naechste.datum)}: Tilgung ${formatEuro(p.naechste.tilgungCent + p.naechste.sondertilgungCent)}`) : ''),
     p.abbezahltMonat
       ? angabe('Abbezahlt', h('strong', { class: 'plus' }, monatText(p.abbezahltMonat)), p.abbezahltMonat >= p.dieserMonat ? ' (voraussichtlich)' : '')
       : f.endeAm
-        ? angabe(`Restschuld am ${formatDatum(f.endeAm)}`, h('strong', {}, formatEuro(p.restschuldAmEndeCent)), ' – muss dann abgelöst werden')
+        ? angabe(`Restschuld am ${formatDatum(f.endeAm)}`, minus(p.restschuldAmEndeCent), ' – muss dann abgelöst werden')
         : angabe('Abbezahlt', h('span', { class: 'warn-text' }, `nicht bis Ende 2050 – Rest dann ${formatEuro(p.restschuldAmEndeCent)}`)),
     p.fehlend.length > 0 && angabe('Achtung', h('span', { class: 'warn-text' }, 'Eine verknüpfte wiederkehrende Buchung gibt es nicht mehr – bitte unter „Bearbeiten“ neu wählen.')),
     // D269: Vorschlag „Ende der Rate eintragen“ (geändert wird erst nach dem Klick)
@@ -184,7 +187,7 @@ function kreditZeile(f, p, daten, heute) {
 
   // Oben rechts: Restschuld heute (D268); D275: immer als Betrag, abbezahlt = 0 €
   const stand = p.abbezahltMonat && p.restschuldHeuteCent <= 0 ? 0 : p.endeMonat < p.dieserMonat ? p.restschuldAmEndeCent : p.restschuldHeuteCent;
-  return aufklappZeile(f, h('strong', {}, formatEuro(stand)), inhalt);
+  return aufklappZeile(f, minus(stand), inhalt);
 }
 
 /** Tilgungsplan: eine Zeile je Jahr, per Antippen die Monate darunter */
@@ -419,7 +422,7 @@ function bausparZeile(f, p, daten, heute) {
       h('button', { type: 'button', class: 'knopf knopf-klein', onclick: () => kreditDialog(f, daten) }, 'Bearbeiten')),
   ].filter(Boolean);
   const betrag = p.zugeteilt
-    ? h('strong', {}, formatEuro(p.restschuldHeuteCent))
+    ? minus(p.restschuldHeuteCent)
     : h('strong', { class: 'plus', title: 'Guthaben heute' }, formatEuro(sp.guthabenHeuteCent));
   return aufklappZeile(f, betrag, inhalt);
 }
@@ -533,7 +536,7 @@ function zwischenZeile(f, p, daten, heute) {
     p.fehlend.length > 0 && angabe('Achtung', h('span', { class: 'warn-text' }, 'Eine verknüpfte Sondertilgung gibt es nicht mehr – bitte unter „Bearbeiten“ neu wählen.')),
   ];
   // D275: aktueller Stand – vor Beginn und nach der Ablösung 0 €
-  return aufklappZeile(f, h('strong', {}, formatEuro(p.restschuldHeuteCent)), [
+  return aufklappZeile(f, minus(p.restschuldHeuteCent), [
     h('div', { class: 'vertrag-angaben' }, ...angaben.filter(Boolean)),
     h('div', { class: 'tag-kopf' }, h('span', {}, 'Zinsen (am Monatsletzten)'), h('span', { class: 'klein gedaempft' }, 'Jahr antippen für die Monate')),
     ...planTabelle(f, p, p.sondertilgungenCent > 0),

@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D281 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v174
+**Stand:** D282 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v175
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -61,6 +61,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Reihenfolge der Bausteine per ▲/▼ (innerhalb der Finanzierung); Umschalter „Bausteine · Belastung“ mit monatlicher Belastung aller Bausteine (D279)
 - Pflicht-Kürzel je Baustein (≤ 6 Zeichen, eindeutig) als Spaltenkopf der Belastung; Belastung im Gruppenkopf = Belastungsliste; ▲/▼ ganz rechts, Gruppenkopf rechtsbündig (D280)
 - Kürzel bis 10 Zeichen; Gruppenkopf ohne Anzahl; ▲/▼ vor den Beträgen (gleich ausgerichtet), Beträge ganz rechts (D281)
+- Restschuld und Belastung mit Minus in Ausgabenfarbe wie negative Kontostände; Guthaben positiv, Tilgungspläne ohne Vorzeichen (D282)
 
 **Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
@@ -3433,3 +3434,12 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - Gruppenkopf ohne „n Bausteine“: Name links, Belastung des Monats und Restschuld heute ganz rechts.
 - Kopfzeile der Bausteine: ▲/▼ **vor** dem Betrag; der Betrag steht ganz rechts in einer festen Breite (8,5 em, am Handy
   7,5 em), dadurch stehen die Pfeile in jeder Zeile an derselben Stelle und die Beträge bündig mit der Restschuld im Gruppenkopf.
+
+## D282 – Restschuld und Belastung mit Minus
+*Vorschlag des Nutzers, 05.12.2026*
+- Schulden und abgehendes Geld erscheinen wie negative Kontostände bzw. Ausgaben mit **Minus** in der Ausgabenfarbe:
+  Restschuld in der Kopfzeile der Bausteine (Darlehen, laufende Zwischenfinanzierung, Bausparvertrag nach der Zuteilung),
+  „Restschuld heute“ im Gruppenkopf, die Zeilen „Restschuld heute“/„Restschuld am …“, „Belastung <Monat>“ und alle Beträge
+  der Belastungsliste samt „Gesamt“. 0 € ohne Vorzeichen.
+- Ohne Vorzeichen bleiben: Guthaben des Bausparvertrags (grün) und die Spalten der Tilgungs-/Anspar-/Zinspläne
+  (Bestandteile der Rechnung) sowie Texte wie „Rest dann …“. Gerechnet wird unverändert mit positiven Beträgen.
