@@ -8,7 +8,7 @@
 // D277: Zwischenfinanzierung mit Monatstabelle und Sondertilgungen. D278: wiederkehrende Zahlungen per Suchfeld wählen.
 // D279: Reihenfolge per ▲/▼, Umschalter „Bausteine · Belastung“ (monatliche Belastung aller Bausteine).
 // D280: Kürzel je Baustein (Spaltenkopf der Belastung). D281: Kürzel bis 10 Zeichen, ▲/▼ vor den Beträgen, Beträge ganz rechts.
-// D282: Restschuld und Belastung mit Minus (rot) wie negative Kontostände; Tilgungspläne ohne Vorzeichen.
+// D282: Restschuld und Belastung mit Minus (rot) wie negative Kontostände. D283: im Tilgungsplan auch Rate, Zins, Restschuld.
 
 import { h } from '../dom.js';
 import * as db from '../db.js';
@@ -192,6 +192,8 @@ function kreditZeile(f, p, daten, heute) {
 
 /** Tilgungsplan: eine Zeile je Jahr, per Antippen die Monate darunter */
 function planTabelle(f, p, mitSonder) {
+  // D283: Rate, Zins und Restschuld mit Minus (rot); Tilgung, Sondertilgung und Entgelt wie bisher
+  const neg = (cent, klasse = '') => h('td', { class: [klasse, cent > 0 ? 'negativ' : ''].filter(Boolean).join(' ') }, formatEuro(-cent));
   // D269: Zulage steht bei der Sondertilgung (beides tilgt ganz); Jahresentgelt als eigene Spalte (nur am PC)
   const mitZulage = p.monate.some((m) => m.zulageCent > 0);
   const mitEntgelt = p.monate.some((m) => m.entgeltCent > 0);
@@ -209,23 +211,23 @@ function planTabelle(f, p, mitSonder) {
     const auf = offeneJahre.has(schluessel);
     const monatsZeilen = j.monate.map((m) => h('tr', { class: 'tilgung-monat' + (m.vergangen ? ' vergangen' : '') + (m.monat === p.dieserMonat ? ' jetzt' : ''), hidden: !auf },
       h('td', {}, ...monatZelle(m.monat)),
-      h('td', { class: 'spalte-rate' }, formatEuro(m.rateCent)),
-      h('td', {}, formatEuro(m.zinsCent)),
+      neg(m.rateCent, 'spalte-rate'),
+      neg(m.zinsCent),
       h('td', { class: m.tilgungCent < 0 ? 'negativ' : '' }, ...tilgung(m.tilgungCent, extra(m))),
       mitSonder && h('td', { class: 'spalte-sonder' }, extra(m) ? formatEuro(extra(m)) : ''),
       mitEntgelt && h('td', { class: 'spalte-sonder' }, m.entgeltCent ? `+${formatEuro(m.entgeltCent)}` : ''),
-      h('td', {}, m.bank ? h('span', { title: 'Mit dem Stand laut Bank abgeglichen' }, `🏦 ${formatEuro(m.restschuldCent)}`) : formatEuro(m.restschuldCent))));
+      m.bank ? h('td', { class: m.restschuldCent > 0 ? 'negativ' : '' }, h('span', { title: 'Mit dem Stand laut Bank abgeglichen' }, `🏦 ${formatEuro(-m.restschuldCent)}`)) : neg(m.restschuldCent)));
     const jahresZeile = h('tr', {
       class: 'tilgung-jahr', tabindex: 0, role: 'button', 'aria-expanded': String(auf),
       onclick: () => umschalten(), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); umschalten(); } },
     },
     h('td', {}, h('span', { class: 'tilgung-pfeil' }, auf ? '▾' : '▸'), ` ${j.jahr}`, j.monate.length < 12 ? h('span', { class: 'klein gedaempft nur-breit' }, ` (${j.monate.length} M.)`) : ''),
-    h('td', { class: 'spalte-rate' }, formatEuro(j.rateCent)),
-    h('td', {}, formatEuro(j.zinsCent)),
+    neg(j.rateCent, 'spalte-rate'),
+    neg(j.zinsCent),
     h('td', {}, ...tilgung(j.tilgungCent, extra(j))),
     mitSonder && h('td', { class: 'spalte-sonder' }, extra(j) ? formatEuro(extra(j)) : ''),
     mitEntgelt && h('td', { class: 'spalte-sonder' }, j.entgeltCent ? `+${formatEuro(j.entgeltCent)}` : ''),
-    h('td', {}, formatEuro(j.restschuldCent)));
+    neg(j.restschuldCent));
     function umschalten() {
       const neu = !offeneJahre.has(schluessel);
       if (neu) offeneJahre.add(schluessel); else offeneJahre.delete(schluessel);
@@ -238,8 +240,8 @@ function planTabelle(f, p, mitSonder) {
   const summe = (feld) => p.monate.reduce((s, m) => s + (m[feld] ?? 0), 0);
   const fuss = h('tfoot', {}, h('tr', { class: 'tilgung-summe' },
     h('td', {}, 'Summe'),
-    h('td', { class: 'spalte-rate' }, formatEuro(summe('rateCent'))),
-    h('td', {}, formatEuro(summe('zinsCent'))),
+    neg(summe('rateCent'), 'spalte-rate'),
+    neg(summe('zinsCent')),
     h('td', {}, ...tilgung(summe('tilgungCent'), summe('sondertilgungCent') + summe('zulageCent'))),
     mitSonder && h('td', { class: 'spalte-sonder' }, formatEuro(summe('sondertilgungCent') + summe('zulageCent'))),
     mitEntgelt && h('td', { class: 'spalte-sonder' }, `+${formatEuro(summe('entgeltCent'))}`),
