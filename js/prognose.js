@@ -502,6 +502,7 @@ export function gesamtVerlauf(verlaeufe) {
     datum: x.datum,
     stand: liste.reduce((s, v) => s + (v[i]?.stand ?? 0), 0),
     prognose: liste.some((v) => v[i]?.prognose),
+    ...(x.heute ? { heute: true } : {}),
   }));
 }
 
@@ -514,7 +515,7 @@ export function gesamtVerlauf(verlaeufe) {
  * Ergebnis: { art: 'aktuell'|'zukunft'|'vergangen', prognose, niedrigster, unterAb, verlauf } (Cent; undefined = nichts
  *   anzeigen; unterAb = erster Tag mit Stand unter dem Mindestsaldo oder null, D248;
  *   verlauf (D251) = [{ datum, stand, prognose }] – Stand am Ende des Vortags des Monatsersten, dann je Tag; prognose =
- *   erwarteter statt echter Stand – für die Verlaufsgrafik im Kontokopf)
+ *   erwarteter statt echter Stand – für die Verlaufsgrafik im Kontokopf; heute: true am heutigen Tag, D284)
  */
 export function kopfWerte({ konto, buchungen, kd, zlKonto = [] }, monat, heute) {
   const aktuell = heute.slice(0, 7);
@@ -524,7 +525,13 @@ export function kopfWerte({ konto, buchungen, kd, zlKonto = [] }, monat, heute) 
     // bis gestern echte Tagesstände, ab heute der erwartete Verlauf (D247)
     const verlauf = [];
     for (let t = plusTage(erster, -1); t < heute; t = plusTage(t, 1)) verlauf.push(echt(t));
-    for (const x of kd?.tage ?? []) verlauf.push({ ...x, prognose: true });
+    // D284: Ist für heute kein Termin mehr offen (auch kein überfälliger), gilt heute als echt: Stand aus den
+    // Buchungen, Linie bis heute durchgezogen. Der Budgetrest-Anteil des Tages ist keine offene Buchung.
+    const heuteOffen = (kd?.termine ?? []).some((t) => t.datum <= heute);
+    for (const x of kd?.tage ?? []) {
+      if (x.datum === heute && !heuteOffen) verlauf.push({ ...echt(heute), heute: true });
+      else verlauf.push({ ...x, prognose: true, ...(x.datum === heute ? { heute: true } : {}) });
+    }
     return { art: 'aktuell', prognose: kd?.prognose, niedrigster: kd?.niedrigster, unterAb: kd?.unterAb ?? null, verlauf };
   }
   if (monat > aktuell) {

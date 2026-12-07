@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D283 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v176
+**Stand:** D284 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v177
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -3449,3 +3449,14 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - In den Tilgungsplänen (Darlehen, Bauspardarlehen, Zwischenfinanzierung) stehen **Rate, Zins und Restschuld** in Jahres-,
   Monats- und Summenzeilen mit Minus in der Ausgabenfarbe (auch abgeglichene Stände 🏦). 0 € ohne Vorzeichen.
 - Unverändert: Tilgung, Sondertilgung/Zulage, Entgelt, Ansparplan (Guthaben) und der Abgleich mit der Bank.
+
+## D284 – Verlaufsgrafik: bis heute durchgezogen, wenn für heute nichts mehr offen ist
+*Wunsch des Nutzers, 07.12.2026 (ergänzt D251)*
+- Bisher war das Stück von gestern bis heute immer gestrichelt, weil der Punkt „heute“ den erwarteten Stand am
+  Tagesende zeigt. Jetzt gilt: Ist für heute kein wiederkehrender oder geplanter Termin mehr offen (auch kein
+  überfälliger), zeigt der Punkt „heute“ den echten Stand aus den Buchungen und die Linie ist bis heute durchgezogen.
+  Gestrichelt ist dann erst das Stück ab morgen.
+- Der gleichmäßig verteilte Budgetrest gilt nicht als offene Buchung; sein Anteil für heute rutscht in den Punkt
+  „morgen“. Die Prognose zum Monatsende bleibt gleich.
+- Die senkrechte Heute-Linie steht immer am heutigen Tag (Kennzeichen `heute` im Verlauf aus `kopfWerte`).
+- „Alle Konten“: gestrichelt, sobald bei einem Konto für heute noch etwas offen ist.

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   monatsende, plusMonate, plusTage, betragAm, budgetFuerMonat, termine, naechsterTermin,
-  offeneTermine, faelligListe, zeitAnteil, kopfWerte, niedrigsterVerlauf, mindestsaldoWarnungen, budgetBuchungen, monatsprognose, budgetHinweise, terminWirkung,
+  offeneTermine, faelligListe, zeitAnteil, kopfWerte, gesamtVerlauf, niedrigsterVerlauf, mindestsaldoWarnungen, budgetBuchungen, monatsprognose, budgetHinweise, terminWirkung,
 } from '../js/prognose.js';
 import { baueBudget, baueWiederkehrend, mitAusnahme, budgetMitVorschlag } from '../js/annahmen.js';
 import { baueBuchungen } from '../js/buchungen.js';
@@ -481,11 +481,17 @@ test('D251: Tagesverlauf für die Grafik im Kontokopf', () => {
   const konto = { id: 'g', anfangssaldoCent: 10000, stichtag: '2026-01-01' };
   const b = (datum, art, betragCent) => ({ id: datum + art, kontoId: 'g', datum, art, betragCent, status: 'gebucht' });
   const buchungen = [b('2026-11-02', 'ausgabe', 3000), b('2026-10-15', 'ausgabe', 1000)];
-  const kd = { prognose: 5000, niedrigster: 4000, tage: [{ datum: '2026-11-03', stand: 6500 }, { datum: '2026-11-04', stand: 6000 }] };
-  // laufender Monat (heute 03.11.): 31.10., 01.11., 02.11. echt, ab 03.11. erwartet
+  const kd = { prognose: 5000, niedrigster: 4000, tage: [{ datum: '2026-11-03', stand: 6500 }, { datum: '2026-11-04', stand: 6000 }],
+    termine: [{ datum: '2026-11-01', wirkung: 500 }] };
+  // laufender Monat (heute 03.11.): 31.10., 01.11., 02.11. echt, ab 03.11. erwartet (überfälliger Termin offen)
   const v = kopfWerte({ konto, buchungen, kd }, '2026-11', '2026-11-03').verlauf;
-  assert.deepEqual(v.map((x) => [x.datum.slice(5), x.stand, x.prognose]),
-    [['10-31', 9000, false], ['11-01', 9000, false], ['11-02', 6000, false], ['11-03', 6500, true], ['11-04', 6000, true]]);
+  assert.deepEqual(v.map((x) => [x.datum.slice(5), x.stand, x.prognose, Boolean(x.heute)]),
+    [['10-31', 9000, false, false], ['11-01', 9000, false, false], ['11-02', 6000, false, false], ['11-03', 6500, true, true], ['11-04', 6000, true, false]]);
+  // D284: für heute nichts mehr offen (Termin erst morgen) → heute echt, erwartet erst ab morgen
+  const ohneOffen = kopfWerte({ konto, buchungen, kd: { ...kd, termine: [{ datum: '2026-11-04', wirkung: -500 }] } }, '2026-11', '2026-11-03').verlauf;
+  assert.deepEqual(ohneOffen.slice(3).map((x) => [x.datum.slice(5), x.stand, x.prognose, Boolean(x.heute)]),
+    [['11-03', 6000, false, true], ['11-04', 6000, true, false]]);
+  assert.equal(gesamtVerlauf([ohneOffen, ohneOffen])[3].heute, true);
   // vergangener Monat: Vortag plus alle Tage, nur echte Stände
   const okt = kopfWerte({ konto, buchungen, kd }, '2026-10', '2026-11-03').verlauf;
   assert.equal(okt.length, 32);

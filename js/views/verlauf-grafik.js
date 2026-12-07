@@ -111,9 +111,12 @@ export function verlaufGrafik(verlauf, mindestCent, { beschreibung = 'Verlauf de
     const y = yVon(mindestCent);
     flaeche.append(svg('line', { x1: 0, x2: B, y1: y, y2: y, class: 'vg-mindest' }));
   }
-  // Heute: senkrechte Linie am ersten erwarteten Tag, wenn der Monat echte und erwartete Stände hat
+  // Heute: senkrechte Linie am heutigen Tag (D284; ohne Kennzeichen am ersten erwarteten Tag), wenn der Monat
+  // echte und erwartete Stände hat
   const ersterErwartet = verlauf.findIndex((x) => x.prognose);
-  if (ersterErwartet > 0) flaeche.append(svg('line', { x1: xVon(ersterErwartet), x2: xVon(ersterErwartet), y1: 0, y2: H, class: 'vg-heute' }));
+  const heuteIndex = verlauf.findIndex((x) => x.heute);
+  const strich = heuteIndex >= 0 ? heuteIndex : ersterErwartet;
+  if (strich > 0) flaeche.append(svg('line', { x1: xVon(strich), x2: xVon(strich), y1: 0, y2: H, class: 'vg-heute' }));
   const echt = verlauf.map((x, i) => [i, x.stand]).filter(([i]) => !verlauf[i].prognose);
   // Erwarteter Verlauf beginnt am letzten echten Punkt, damit die Linie ohne Lücke weitergeht
   const erwartet = verlauf.map((x, i) => [i, x.stand]).filter(([i]) => verlauf[i].prognose || i === ersterErwartet - 1);
