@@ -1,5 +1,5 @@
 // D251/D252: Verlaufsgrafik im Kontokopf – echter Stand bis gestern (durchgezogen), erwarteter Stand ab heute
-// (gestrichelt) für den gewählten Monat, dazu die Linie des Mindestsaldos mit getönter Fläche darunter.
+// (gestrichelt; D284: ab morgen, wenn für heute nichts mehr offen ist) für den gewählten Monat, dazu die Linie des Mindestsaldos mit getönter Fläche darunter.
 // D252: Raster mit runden Euro-Werten (waagerecht) und Tagesmarken (senkrecht), größere Zeichnung.
 // D253: jeder Tag beschriftet (am Handy jeder zweite); feinere Euro-Stufen (etwa 8 statt 4).
 // D255: Raster aus gleich starken Linien in möglichst quadratischen Kästchen.

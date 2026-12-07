@@ -522,7 +522,7 @@ export function kopfWerte({ konto, buchungen, kd, zlKonto = [] }, monat, heute) 
   const erster = `${monat}-01`;
   const echt = (datum) => ({ datum, stand: kontostand(konto, buchungen, datum), prognose: false });
   if (monat === aktuell) {
-    // bis gestern echte Tagesstände, ab heute der erwartete Verlauf (D247)
+    // bis gestern echte Tagesstände, ab heute der erwartete Verlauf (D247; heute echt, wenn nichts offen, D284)
     const verlauf = [];
     for (let t = plusTage(erster, -1); t < heute; t = plusTage(t, 1)) verlauf.push(echt(t));
     // D284: Ist für heute kein Termin mehr offen (auch kein überfälliger), gilt heute als echt: Stand aus den

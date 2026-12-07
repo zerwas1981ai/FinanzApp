@@ -3076,8 +3076,8 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 *Wunsch des Nutzers, 27.11.2026*
 - Im Kontokopf der Übersicht zeigt eine kleine Liniengrafik den Kontostand im **gewählten Monat** Tag für Tag
   (`js/views/verlauf-grafik.js`, Daten aus `kopfWerte(...).verlauf`): echter Stand bis gestern durchgezogen,
-  erwarteter Stand ab heute gestrichelt (gleiche Rechnung wie der niedrigste erwartete Stand, D247/D250).
-  Vergangene Monate nur echt, Zukunftsmonate nur erwartet. Erster Punkt = Stand am Monatsanfang.
+  erwarteter Stand ab heute gestrichelt (gleiche Rechnung wie der niedrigste erwartete Stand, D247/D250);
+  seit D284 bis heute durchgezogen, wenn für heute nichts mehr offen ist. Vergangene Monate nur echt, Zukunftsmonate nur erwartet. Erster Punkt = Stand am Monatsanfang.
 - Mindestsaldo als gestrichelte Linie mit getönter Fläche darunter; Tiefpunkt als Punkt (bei Unterschreitung in der
   Warnfarbe). Oben steht der Tiefpunkt mit Datum; Antippen/Überfahren zeigt Tag und Stand.
 - Am PC zwischen Ständen und „Abstimmen“, immer sichtbar. Am Handy unter den Ständen als „Verlauf im Monat“ zum
