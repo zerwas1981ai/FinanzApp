@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D284 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v177
+**Stand:** D285 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v178
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -3460,3 +3460,9 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   „morgen“. Die Prognose zum Monatsende bleibt gleich.
 - Die senkrechte Heute-Linie steht immer am heutigen Tag (Kennzeichen `heute` im Verlauf aus `kopfWerte`).
 - „Alle Konten“: gestrichelt, sobald bei einem Konto für heute noch etwas offen ist.
+
+## D285 – Budget-Liste „Gebucht in diesem Monat“: lange Texte abschneiden
+*Wunsch des Nutzers, 11.12.2026 (ergänzt D199)*
+- Am breiten Bildschirm liefen lange Einträge (Empfänger · Kategorie · Notiz) in den Betrag hinein und standen
+  übereinander, weil die Einzeilig-Regeln nur am Handy galten. Jetzt ist jede Zeile auf allen Breiten einzeilig:
+  Datum und Betrag bleiben ganz, der Text dazwischen endet bei Platzmangel mit „…“ (nur CSS, `.budget-liste`).

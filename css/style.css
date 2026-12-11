@@ -1855,9 +1855,12 @@ html[data-schrift="gross"] { font-size: 103.125%; }
 /* D199: Buchungen zu einem Budget im Budget-Dialog */
 .budget-liste { margin-top: 12px; }
 .budget-liste .liste { margin: 0 0 6px; }
-.budget-liste .buchung-titel { min-width: 0; }
-.budget-liste-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* D285: auf allen Breiten einzeilig – lange Texte enden mit „…“, statt in den Betrag zu laufen */
+.budget-liste .buchung-text { flex: 1 1 auto; min-width: 0; }
+.budget-liste .buchung-titel { display: flex; align-items: baseline; min-width: 0; }
+.budget-liste-text { display: block; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .budget-liste .datum-klein { flex: none; margin-right: 8px; }
+.budget-liste .buchung > .betrag { flex: none; white-space: nowrap; }
 
 /* D201: Summen bei den wiederkehrenden Buchungen */
 .wk-summe { margin: 0 0 6px; }
