@@ -361,7 +361,7 @@ function kontoKopf(konto, buchungen, abstimmungen, werte, monat) {
         title: {
           // D247
           aktuell: 'Niedrigster Tagesstand bis Monatsende: alle erwarteten Einnahmen, Ausgaben und Umbuchungen an ihrem Datum, '
-            + 'Budgetreste gleichmäßig auf die verbleibenden Tage verteilt.',
+            + 'Budgetreste je Tag mit dem normalen Tagessatz, bisher Gespartes erst am Monatsende.',
           zukunft: 'Niedrigster Tagesstand in diesem Monat: alle erwarteten Einnahmen, Ausgaben und Umbuchungen an ihrem Datum, '
             + 'Budgetreste gleichmäßig auf die Tage des Monats verteilt.',
           vergangen: 'Niedrigster Tagesstand in diesem Monat laut erfassten Buchungen.',

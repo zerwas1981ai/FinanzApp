@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   monatsende, plusMonate, plusTage, betragAm, budgetFuerMonat, termine, naechsterTermin,
-  offeneTermine, faelligListe, zeitAnteil, kopfWerte, gesamtVerlauf, niedrigsterVerlauf, mindestsaldoWarnungen, budgetBuchungen, monatsprognose, budgetHinweise, terminWirkung,
+  offeneTermine, faelligListe, zeitAnteil, kopfWerte, gesamtVerlauf, niedrigsterVerlauf, budgetVerteilung, mindestsaldoWarnungen, budgetBuchungen, monatsprognose, budgetHinweise, terminWirkung,
 } from '../js/prognose.js';
 import { baueBudget, baueWiederkehrend, mitAusnahme, budgetMitVorschlag } from '../js/annahmen.js';
 import { baueBuchungen } from '../js/buchungen.js';
@@ -462,6 +462,34 @@ test('D247: niedrigster Tagesstand mit Budget je Tag', () => {
   assert.equal(niedrigsterVerlauf(100000, [{ datum: '2026-12-31', wirkung: 100000 }, { datum: '2026-12-31', wirkung: -95000 }], 0, '2026-12-01', '2026-12-31'), 100000);
   assert.equal(niedrigsterVerlauf(100, [], 0, '2026-11-27', '2026-11-30'), 100);
   assert.equal(niedrigsterVerlauf(100, [{ datum: '2026-12-01', wirkung: -500 }], 0, '2026-11-27', '2026-11-30'), 100, 'nach dem Zeitraum zählt nicht');
+});
+
+test('D286: Budgetrest mit festem Tagessatz, Gespartes am Monatsende', () => {
+  const zr = { von: '2026-11-01', bis: '2026-11-30' };
+  // 600 € im 30-Tage-Monat = 20 €/Tag; am 20.11. noch 11 Tage, 350 € übrig → 220 € laufend, 130 € am Monatsende
+  assert.deepEqual(budgetVerteilung([{ budget: 60000, rest: 35000, zeitraum: zr }], '2026-11-20', '2026-11-30'), { laufend: 22000, amEnde: 13000 });
+  // mehr verbraucht als geplant: nur noch 100 € übrig → alles laufend verteilt
+  assert.deepEqual(budgetVerteilung([{ budget: 60000, rest: 10000, zeitraum: zr }], '2026-11-20', '2026-11-30'), { laufend: 10000, amEnde: 0 });
+  // ohne Budget oder ohne Rest: nichts
+  assert.deepEqual(budgetVerteilung([{ budget: null, rest: 0, zeitraum: zr }, { budget: 500, rest: 0, zeitraum: zr }], '2026-11-20', '2026-11-30'), { laufend: 0, amEnde: 0 });
+  // Jahresbudget-Abschnitt über mehrere Monate (Jan.–Jun., 181 Tage): Satz über den ganzen Abschnitt
+  const n = budgetVerteilung([{ budget: 181000, rest: 100000, zeitraum: { von: '2026-01-01', bis: '2026-06-30' } }], '2026-06-21', '2026-06-30');
+  assert.deepEqual(n, { laufend: 10000, amEnde: 90000 });
+});
+
+test('D286: Monatsprognose – Stand Monatsende unverändert, Tiefpunkt nicht mehr durch steile Kurve', () => {
+  // Giro: 1.000 € am 01.08.; Lebensmittel-Budget 600 €, bis zum 20.11. erst 250 € ausgegeben
+  const budgets = [{ kategorieId: 'lebensm', typ: 'wiederkehrend', kontoId: 'giro', startMonat: '2026-08', endMonat: null, stufen: [{ ab: '2026-08', betragCent: 60000 }] }];
+  const buchungen = buchung('ausgabe', 25000, '2026-11-05', { kategorieId: 'super' });
+  const kd = monatsprognose({ konten, kategorien, buchungen, budgets, wiederkehrende: [] }, '2026-11-20').jeKonto.get('giro');
+  const standHeute = 100000 - 25000;
+  assert.equal(kd.rest, 35000);
+  assert.equal(kd.prognose, standHeute - 35000);
+  assert.equal(kd.tage.length, 11);
+  assert.equal(kd.tage.at(-1).stand, kd.prognose, 'Monatsende gleich der Prognose');
+  assert.equal(kd.tage[0].stand, standHeute - 2000, 'am 20. nur der Tagessatz von 20 €');
+  assert.equal(kd.tage.at(-2).stand, standHeute - 10 * 2000, 'am 29. erst 10 × 20 €');
+  assert.equal(kd.niedrigster, kd.prognose);
 });
 
 test('D249: Zukunftswarnung nennt den ersten Tag unter dem Mindestsaldo', () => {

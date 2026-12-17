@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D285 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v178
+**Stand:** D286 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v179
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -3466,3 +3466,16 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - Am breiten Bildschirm liefen lange Einträge (Empfänger · Kategorie · Notiz) in den Betrag hinein und standen
   übereinander, weil die Einzeilig-Regeln nur am Handy galten. Jetzt ist jede Zeile auf allen Breiten einzeilig:
   Datum und Betrag bleiben ganz, der Text dazwischen endet bei Platzmangel mit „…“ (nur CSS, `.budget-liste`).
+
+## D286 – Budgetrest im Tagesverlauf mit festem Tagessatz
+*Wunsch des Nutzers, 17.12.2026 (ändert die Verteilung aus D247 für den laufenden Monat)*
+- Bisher wurde der offene Budgetrest gleichmäßig auf die verbleibenden Tage verteilt (Rest ÷ Resttage). Wer weniger
+  ausgab als geplant, bekam gegen Monatsende einen immer höheren angenommenen Verbrauch je Tag – die gestrichelte
+  Linie fiel am Ende steil ab.
+- Jetzt je Budget höchstens der **feste Tagessatz** (Budget ÷ Tage seines Zeitraums, Jahresbudget-Abschnitt über
+  den ganzen Abschnitt) für die verbleibenden Tage (heute eingeschlossen). Was darüber hinaus übrig ist (bisher
+  gespart), zieht der Verlauf erst **am Monatsletzten** ab (`budgetVerteilung` in `js/prognose.js`).
+- Wurde mehr verbraucht als geplant, wird der kleinere Rest wie bisher ganz auf die Resttage verteilt.
+- Prognose Monatsende, Budgetbalken und Zeitleiste bleiben unverändert (weiter mit vollem Budget); es ändern sich nur
+  die Form der Verlaufslinie, der niedrigste erwartete Stand und der Tag „unter Mindestsaldo ab“.
+- Zukunftsmonate verteilen das Budget wie bisher auf alle Tage (dort ist das schon der feste Tagessatz).

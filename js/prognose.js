@@ -42,7 +42,8 @@ export function ausgabenJeKontoUndKategorie(buchungen, kategorien, monat) {
  *   − offener Budgetrest der Budgets, die dieses Konto belasten.
  * - Je Konto (D247, ersetzt D110/D111): niedrigster erwarteter Stand = niedrigster Tagesstand von heute bis
  *   Monatsende, Tag für Tag fortgeschrieben (`niedrigsterVerlauf`): alle noch erwarteten Bewegungen samt Einnahmen
- *   an ihrem Datum (überfällige Termine heute), der offene Budgetrest gleichmäßig auf die verbleibenden Tage verteilt.
+ *   an ihrem Datum (überfällige Termine heute), der offene Budgetrest auf die verbleibenden Tage verteilt –
+ *   seit D286 je Tag höchstens der feste Tagessatz, bisher Gespartes erst am Monatsende (`budgetVerteilung`).
  */
 
 /**
@@ -84,6 +85,29 @@ export function tagesVerlauf(start, bewegungen, budgetCent, von, bis, mindestCen
     staende.push({ datum: t, stand });
   }
   return { niedrigster: tage.length ? niedrigster : start, unterAb, tage: staende };
+}
+
+/**
+ * D286: Wie wird der offene Budgetrest im laufenden Monat auf die Tage verteilt? Je Budget höchstens der feste
+ * Tagessatz (Budget ÷ Tage seines Zeitraums) für die verbleibenden Tage (heute eingeschlossen); was darüber hinaus
+ * übrig ist (bisher gespart), zählt erst am Monatsende. Wurde mehr verbraucht als geplant, ist der Rest kleiner
+ * als der Tagessatz × Resttage und wird ganz verteilt (wie bisher Rest ÷ Resttage).
+ * zeilen: [{ budget, rest, zeitraum: { von, bis } }] (budget null = kein Budget). Ergebnis: { laufend, amEnde } (Cent).
+ */
+export function budgetVerteilung(zeilen, heute, ende) {
+  const tag = (iso) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86400000;
+  const rest = Math.max(0, tag(ende) - tag(heute) + 1);
+  let laufend = 0;
+  let amEnde = 0;
+  for (const z of zeilen) {
+    if (z.budget == null || !(z.rest > 0)) continue;
+    const gesamt = tag(z.zeitraum.bis) - tag(z.zeitraum.von) + 1;
+    const plan = gesamt > 0 ? Math.round((z.budget * Math.min(rest, gesamt)) / gesamt) : z.rest;
+    const verteilt = Math.min(z.rest, Math.max(0, plan));
+    laufend += verteilt;
+    amEnde += z.rest - verteilt;
+  }
+  return { laufend, amEnde };
 }
 
 /**
@@ -190,10 +214,13 @@ export function monatsprognose(daten, heute) {
     const rest = budgetsKonto.reduce((s, z) => s + z.rest, 0);
     zugeordneterRest += rest;
     // D247: Tag für Tag bis Monatsende – erfasste spätere Buchungen und offene Termine (mit Einnahmen) an ihrem Datum,
-    // überfällige Termine heute, Budgetrest gleichmäßig auf die verbleibenden Tage (heute eingeschlossen)
+    // überfällige Termine heute, Budgetrest auf die verbleibenden Tage (heute eingeschlossen) – D286: je Tag höchstens
+    // der feste Tagessatz, bisher Gespartes erst am Monatsende (Stand Monatsende bleibt gleich)
     const spaetere = buchungenVonKonto(k, buchungen)
       .filter((b) => b.datum > heute && b.datum <= ende)
       .map((b) => ({ datum: b.datum, wirkung: wirkungCent(b) }));
+    const verteilung = budgetVerteilung(budgetsKonto, heute, ende);
+    if (verteilung.amEnde > 0) spaetere.push({ datum: ende, wirkung: -verteilung.amEnde });
     jeKonto.set(k.id, {
       konto: k,
       heute: standHeute,
@@ -202,7 +229,7 @@ export function monatsprognose(daten, heute) {
       offenEinnahmen, // davon Eingänge (≥ 0)
       offenAusgaben, // davon Belastungen (≤ 0)
       rest, // offener Budgetrest, der dieses Konto belastet
-      ...tagesVerlauf(standHeute, [...spaetere, ...termineKonto], rest, heute, ende, k.mindestsaldoCent), // D247: niedrigster, unterAb (D248)
+      ...tagesVerlauf(standHeute, [...spaetere, ...termineKonto], verteilung.laufend, heute, ende, k.mindestsaldoCent), // D247: niedrigster, unterAb (D248)
       prognose: endeEcht + offenWirkung - rest,
       termine: termineKonto, // offene Termine dieses Kontos
       budgets: budgetsKonto, // Budgets, die dieses Konto belasten
