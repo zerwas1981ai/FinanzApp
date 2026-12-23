@@ -11,10 +11,13 @@ export const SEITE = 20;
 export const zustand = {
   filter: { ...STANDARD_FILTER },
   sortierung: STANDARD_SORTIERUNG,
-  modus: 'liste', // liste | analyse | rueckblick (D240) | belege
+  modus: 'dashboard', // dashboard (D287) | liste | analyse | rueckblick (D240) | belege
   analyseArt: 'ausgabe',
   analyseGruppe: 'kategorie', // kategorie | partner
   vorjahr: false, // Vorjahr im Verlauf zeigen (D107)
+  filterOffen: false, // D287: Filter eingeklappt, bis man sie öffnet
+  dashMonat: null, // D287: Monat im Dashboard („JJJJ-MM“, null = laufender)
+  dashKonto: null, // D287: Konto im Dashboard (null = alle)
   sichtbar: SEITE,
   offen: new Set(), // aufgeklappte Kategorien in der Analyse
   auswahl: null, // D260: null = normale Liste, sonst Set der angehakten Buchungs-IDs

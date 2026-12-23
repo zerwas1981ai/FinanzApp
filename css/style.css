@@ -1986,3 +1986,118 @@ li.wisch-aktiv.wisch-bereit::before { opacity: 1; }
 .finanzierung .vertrag-kosten { min-width: 8.5em; text-align: right; }
 @media (max-width: 767px) { .finanzierung .vertrag-kosten { min-width: 7.5em; } }
 .finanzierung-gruppe-name { font-size: .95rem; margin: 4px 0 6px; color: var(--text-2); }
+
+/* D287: Dashboard in den Auswertungen – Einnahmen blau, Ausgaben orange (auch bei Farbsehschwäche unterscheidbar) */
+:root { --db-ein: #2563eb; --db-aus: #dd5a1c; --db-vor: #737c89; }
+:root[data-theme="dunkel"] { --db-ein: #4f86ee; --db-aus: #e76624; --db-vor: #9ba3ae; }
+.legende-punkt.db-ein { background: var(--db-ein); }
+.legende-punkt.db-aus { background: var(--db-aus); }
+.legende-punkt.db-vor { background: var(--db-vor); }
+.db-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.db-monat { display: flex; align-items: center; gap: 4px; }
+.db-monat strong { min-width: 9.5em; text-align: center; }
+.db-pfeil { width: 40px; min-height: 40px; padding: 0; font-size: 1.2rem; }
+.db-pfeil:disabled { opacity: .35; cursor: default; }
+.db-konto { min-height: 40px; max-width: 13em; }
+.db-kacheln { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.db-kachel { margin: 0; }
+.db-wert { font-size: 1.45rem; font-weight: 650; line-height: 1.3; white-space: nowrap; }
+.db-kachel .plus, .db-tabelle .plus { color: var(--einnahme); }
+.db-kachel .negativ, .db-tabelle .negativ { color: var(--ausgabe); }
+.db-raster { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.db-karte { margin: 0; grid-column: span 12; min-width: 0; }
+.db-karte h2 { font-size: 1.1rem; }
+.db-karte .db-unter { margin: 2px 0 0; }
+.db-karte > div:first-child { margin-bottom: 10px; }
+@media (min-width: 768px) {
+  .db-karte.breit { grid-column: span 7; }
+  .db-karte.schmal { grid-column: span 5; }
+  /* „Was auffällt“ füllt die Lücke neben dem Kontostand, am Handy steht es oben */
+  .db-karte.ganz { grid-column: span 5; order: 1; }
+  .db-raster:not(:has(.ganz)) .db-karte:last-child { grid-column: span 12; }
+}
+@media (max-width: 767px) {
+  .db-kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .db-kachel { padding: 12px; }
+  .db-wert { font-size: 1.25rem; }
+  .db-breit-spalte { display: none; }
+  .db-kopf { flex-wrap: nowrap; }
+  .db-monat { gap: 0; flex: none; }
+  .db-monat strong { min-width: 8.6em; }
+  .db-konto { flex: 1; min-width: 0; padding: 6px 8px; }
+}
+.db-ablesung { background: var(--flaeche-2); border-radius: var(--radius-klein); padding: 7px 10px; margin: 0 0 14px; font-size: .88rem; font-variant-numeric: tabular-nums; min-height: 2.4em; }
+.db-diagramm { display: flex; gap: 10px; }
+.db-achse { position: relative; flex: none; width: 3.4em; height: 180px; font-size: .75rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.db-achse span { position: absolute; right: 0; transform: translateY(-50%); }
+.db-flaeche { flex: 1; min-width: 0; }
+.db-plot { position: relative; height: 180px; }
+.db-gitter span { position: absolute; left: 0; right: 0; border-top: 1px solid var(--gitter); }
+.db-gitter span.null { border-top-color: var(--text-2); }
+.db-spalten { position: absolute; inset: 0; display: flex; }
+.db-spalte { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 0; border: 0; background: none; border-radius: var(--radius-mini); cursor: pointer; }
+.db-spalte:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.db-balken { display: flex; flex-direction: column; gap: 2px; width: min(12px, 40%); border-radius: 4px 4px 0 0; overflow: hidden; }
+.db-balken.db-ein > span { background: var(--db-ein); }
+.db-balken.db-aus > span { background: var(--db-aus); }
+.db-balken > .db-erw { opacity: .42; }
+.db-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: none; }
+.db-plot .linie { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.db-plot .linie.ein { stroke: var(--db-ein); }
+.db-plot .linie.aus { stroke: var(--db-aus); }
+.db-plot .linie.vor { stroke: var(--db-vor); }
+.db-plot .flaeche { fill: var(--db-ein); opacity: .12; }
+.db-punkt { position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; border: 2px solid var(--flaeche); }
+.db-punkt.ein { background: var(--db-ein); }
+.db-punkt.aus { background: var(--db-aus); }
+.db-punkt.minus { background: var(--ausgabe); }
+.db-treffer { position: absolute; inset: 0; display: flex; }
+.db-treffer button { flex: 1; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.db-treffer button:hover { background: linear-gradient(var(--text-2), var(--text-2)) center / 1px 100% no-repeat; }
+.db-x { position: relative; display: flex; justify-content: space-between; min-height: 1.4em; margin-top: 6px; font-size: .75rem; color: var(--text-2); }
+.db-x-spalten span { flex: 1; min-width: 0; text-align: center; }
+.db-x .jetzt { color: var(--text); font-weight: 700; }
+.db-x-frei span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.db-x-frei .links { transform: none; }
+.db-x-frei .rechts { transform: translateX(-100%); }
+.db-tabelle th, .db-tabelle td { padding-left: 4px; padding-right: 4px; }
+.db-tabelle td:first-child { width: 40%; white-space: normal; overflow-wrap: anywhere; }
+.db-tabelle tfoot td { font-weight: 600; border-bottom: 0; }
+.db-kategorie { display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.db-kategorie:hover span:last-child { text-decoration: underline; }
+.db-budgets, .db-auffaellig ul, .db-posten { list-style: none; margin: 0; padding: 0; }
+.db-budgets button, .db-auffaellig button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-klein); }
+.db-budgets button { display: block; padding: 6px 4px; }
+.db-budgets button:hover, .db-auffaellig button:hover { background: var(--flaeche-2); }
+.db-budgets button:hover .meter { background: var(--rand); }
+.db-budget-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; }
+.db-budget-name { font-weight: 500; min-width: 0; }
+.db-meter { display: block; margin: 2px 0; }
+.db-auffaellig button { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 4px; }
+.db-auffaellig li + li { border-top: 1px solid var(--rand); }
+.db-punkt-text { flex: 1; min-width: 0; }
+.db-punkt-text > span { display: block; }
+.db-punkt-text > span:first-child { font-weight: 500; }
+.db-zeichen { flex: none; width: 1.3em; text-align: center; font-size: 1.05rem; }
+.db-posten li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--rand); }
+.db-posten .betrag { white-space: nowrap; }
+
+/* D287: Filter eingeklappt – Knopf mit Anzahl, daneben kurz, was gerade gilt */
+.filter-zeile { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.filter-zeile .knopf { flex: none; min-height: 40px; }
+.filter-zeile .knopf.aktiv { border-color: var(--akzent); background: var(--akzent-leicht); color: var(--akzent); }
+.filter-text { flex: 1; min-width: 0; color: var(--text-2); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bereich.filter[hidden], .filter-zeile .knopf[hidden] { display: none; }
+@media print {
+  .druck-dashboard .db-kopf, .druck-dashboard .db-ablesung, .druck-dashboard .db-treffer { display: none; }
+  .druck-dashboard .db-karte { break-inside: avoid; }
+  /* Auf Papier immer die hellen Farben, auch wenn die App dunkel eingestellt ist */
+  #druckbereich.druck-dashboard { --flaeche: #fff; --flaeche-2: #eceef1; --rand: #ddd; --gitter: #ddd; --text: #000; --text-2: #555; --db-ein: #2563eb; --db-aus: #dd5a1c; --db-vor: #737c89; --akzent: #2563eb; }
+  #druckbereich.druck-dashboard .db-spalte { display: flex; flex: 1; height: 100%; align-items: flex-end; justify-content: center; gap: 2px; }
+  #druckbereich.druck-dashboard .db-auffaellig button { display: flex; gap: 8pt; width: 100%; padding: 3pt 0; box-sizing: border-box; }
+  #druckbereich.druck-dashboard .db-budgets button { display: block; width: 100%; padding: 3pt 0; box-sizing: border-box; }
+  #druckbereich.druck-dashboard .db-breit-spalte { display: table-cell; }
+  #druckbereich.druck-dashboard .db-kategorie { display: flex; }
+  #druckbereich.druck-dashboard .db-tabelle :is(th, td):not(:first-child) { text-align: right; }
+  .druck-dashboard .db-karte * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

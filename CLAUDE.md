@@ -8,7 +8,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 
 ## Aktueller Stand
 - Alle Grundfunktionen sind fertig und online (GitHub Pages); seitdem Verbesserungsrunden auf Wunsch.
-- Letzte Entscheidung: D286, Cache-Version in sw.js: finanzapp-v179, Datenmodell-Version 36.
+- Letzte Entscheidung: D287, Cache-Version in sw.js: finanzapp-v180, Datenmodell-Version 36.
 - Hausfinanzierung (D265) in 6 Schritten: Schritt 1 (Annuitätendarlehen), 2 (Bauspardarlehen, Klammer „Haus“, D269) und 3+4 (Bausparvertrag Ansparphase, Zwischenfinanzierung, D270) fertig, dazu vorzeitige Ablösung des Bauspardarlehens (D271); jeden weiteren Schritt vorher mit dem Nutzer besprechen.
 - Tests mit `npm test`, alle grün. `tests/wegweiser.test.js` prüft, ob diese Zeile, der Wegweiser in DECISIONS.md und sw.js zum Code passen.
 - Noch nicht am echten Handy geprüft: Monatswechsel per Wischen (D200), Zurück-Taste schließt Dialoge (D176), Tempo mit vielen Daten;
@@ -56,7 +56,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 - **Rechnen** (`js/`): `rechnen.js` Kontostände, Monatsübersicht, `zaehltCent` · `prognose.js` Monatsprognose, Budgethinweise, Zeitleiste bis 2050 ·
   `termine.js` Datums-Helfer, Termine wiederkehrender Buchungen · `budgets.js` Budgets je Kategorie/Konto, Vorschlag · `jahresbudget.js` Jahresbudget-Tranchen (D90) ·
   `annahmen.js` Budgets, wiederkehrende/geplante Buchungen, Projekte bauen, Einstellungen · `auswertung.js` Filtern, Sortieren, Summen für Auswertungen ·
-  `rueckblick.js` Rückblick 6 Monate/Jahr · `finanzierung.js` Tilgungsplan Annuitätendarlehen (D265)
+  `dashboard.js` Zahlen fürs Dashboard (D287) · `rueckblick.js` Rückblick 6 Monate/Jahr · `finanzierung.js` Tilgungsplan Annuitätendarlehen (D265)
 - **Buchungen und Daten** (`js/`): `buchungen.js` Buchungen, Umbuchungen, Papierkorb, Aufrunden (D215), Ausgleich (D216), mehrere ändern ·
   `auslagen.js` Auslagen/Rückzahlungen (D214) · `konten.js` Kontoreihenfolge · `kategorien.js` Unterkategorien verschieben/zusammenführen ·
   `empfaenger.js` Empfänger vereinheitlichen · `relevant.js` Relevante Ausgaben · `vertraege.js` Verträge, Laufzeit, Kündigung · `energie.js` Abschlagsrechner Strom/Gas ·
@@ -69,7 +69,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 - **Ansichten** (`js/views/`):
   - Übersicht: `uebersicht.js` (Konten, Monatsansicht) · `kennzahlen.js` (Kasten oben, „Noch erwartet“) · `erkennung.js` (Hinweise oben) ·
     `zeitleiste.js` · `posten-dialog.js` (Zukunftsposten ändern) · `verlauf-grafik.js` (Kontokopf) · `monatsnotiz.js`
-  - Auswertungen: `alle-buchungen.js` (Liste) · `auswertung-zustand.js` · `auswertung-filter.js` · `auswertung-analyse.js` · `rueckblick.js` ·
+  - Auswertungen: `alle-buchungen.js` (Umschalter, Liste) · `dashboard.js` (D287) · `auswertung-zustand.js` · `auswertung-filter.js` · `auswertung-analyse.js` · `rueckblick.js` ·
     `auswahl-aendern.js` (mehrere ändern) · `belege.js` (Belege an Buchungen und Übersicht)
   - Projekte: `projekte.js` · `relevant.js` · `auslagen.js` · `finanzierung.js` (Kredite, D265)
   - Annahmen: `annahmen.js` (Budgets, Wiederkehrende, Geplante) · `vertraege.js` · `energie.js`

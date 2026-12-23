@@ -2,16 +2,40 @@
 // Bis D258 Teil von alle-buchungen.js.
 
 import { h } from '../dom.js';
-import { heuteIso, parseEuro } from '../format.js';
+import { heuteIso, parseEuro, formatDatum, formatEuro, monatLang } from '../format.js';
 import { merkeScroll } from '../ui.js';
 import { STANDARD_FILTER, filtere, OHNE_PARTNER, partnerListe, partnerSchluessel } from '../auswertung.js';
 import { sortiereKonten } from '../konten.js';
+import { monatsende } from '../prognose.js';
 import { nachName, SEITE, zustand, ZEITRAEUME } from './auswertung-zustand.js';
 
 /* =========================== Filter =========================== */
 
-function filterGeaendert() {
-  return Object.keys(STANDARD_FILTER).some((k) => JSON.stringify(zustand.filter[k]) !== JSON.stringify(STANDARD_FILTER[k]));
+const abweichend = (k) => JSON.stringify(zustand.filter[k]) !== JSON.stringify(STANDARD_FILTER[k]);
+const filterGeaendert = () => Object.keys(STANDARD_FILTER).some(abweichend);
+
+/** D287: Anzahl der gesetzten Filter (Von/Bis zählt mit dem Zeitraum als einer) */
+const filterAnzahl = () => Object.keys(STANDARD_FILTER).filter((k) => k !== 'von' && k !== 'bis' && abweichend(k)).length;
+
+/** D287: Was gerade gilt, in einer Zeile – z. B. „Dieser Monat · Ausgaben · Lebensmittel“ */
+function filterText({ konten, kategorien }) {
+  const f = zustand.filter;
+  const namen = (ids, liste) => ids.map((id) => liste.find((x) => x.id === id)?.name).filter(Boolean).join(', ');
+  // Genau ein ganzer Monat (Sprung aus dem Dashboard) heißt „Dezember 2026“
+  const monat = f.von?.slice(0, 7);
+  const ganz = monat && f.von === `${monat}-01` && f.bis === monatsende(f.von);
+  const eigen = ganz ? monatLang(monat) : [f.von && `ab ${formatDatum(f.von)}`, f.bis && `bis ${formatDatum(f.bis)}`].filter(Boolean).join(' ');
+  const arten = { ausgabe: 'Ausgaben', einnahme: 'Einnahmen', umbuchung: 'Umbuchungen' };
+  return [
+    f.suche.trim() && `„${f.suche.trim()}“`,
+    f.zeitraum === 'alles' ? 'Gesamter Zeitraum' : f.zeitraum === 'eigen' ? eigen || 'Eigener Zeitraum' : ZEITRAEUME.find(([w]) => w === f.zeitraum)?.[1],
+    f.arten.length ? f.arten.map((a) => arten[a]).join(', ') : 'Alle Arten',
+    namen(f.kontoIds, konten),
+    namen(f.kategorieIds, kategorien),
+    f.partner.map((p) => (p === OHNE_PARTNER ? 'Ohne Empfänger' : p)).join(', '),
+    f.betragMin != null && `ab ${formatEuro(f.betragMin)}`,
+    f.betragMax != null && `bis ${formatEuro(f.betragMax)}`,
+  ].filter(Boolean).join(' · ');
 }
 
 // Offene Mehrfachauswahl schließen, wenn daneben getippt wird (einmal für die ganze App)
@@ -143,7 +167,7 @@ export function filterBereich({ konten, kategorien, buchungen }, aktualisiere, n
     f[schluessel] = wert;
     if (ganzNeu) { zustand.sichtbar = SEITE; zustand.vorMonatswahl = null; neuZeichnen(); }
     else {
-      resetKnopf.hidden = !filterGeaendert();
+      zeigeStand();
       aktualisiere();
     }
   };
@@ -278,11 +302,35 @@ export function filterBereich({ konten, kategorien, buchungen }, aktualisiere, n
       zustand.vorMonatswahl = null;
       neuZeichnen();
     },
-  }, 'Filter zurücksetzen');
+  }, 'Zurücksetzen');
+
+  // D287: Filter stehen eingeklappt hinter einem Knopf; daneben, was gerade gilt
+  const anzahl = h('span', {});
+  const text = h('span', { class: 'filter-text' });
+  const umschalter = h('button', {
+    type: 'button',
+    class: 'knopf',
+    'aria-expanded': String(zustand.filterOffen),
+    'aria-controls': 'filter-felder',
+    onclick: () => {
+      zustand.filterOffen = !zustand.filterOffen;
+      felder.hidden = !zustand.filterOffen;
+      umschalter.setAttribute('aria-expanded', String(zustand.filterOffen));
+      zeigeStand();
+    },
+  }, anzahl);
+  function zeigeStand() {
+    const n = filterAnzahl();
+    anzahl.textContent = `Filter${n ? ` (${n})` : ''} ${zustand.filterOffen ? '▴' : '▾'}`;
+    umschalter.classList.toggle('aktiv', n > 0);
+    text.textContent = filterText({ konten, kategorien });
+    text.title = text.textContent;
+    resetKnopf.hidden = !filterGeaendert();
+  }
 
   // D123: Suche und Betrag ganz oben; Status („nur gebuchte“, D120) und „ohne Beleg“ entfallen
   // in der Oberfläche – damit gibt es keinen Bereich „Weitere Filter“ mehr
-  return h('section', { class: 'bereich filter' },
+  const felder = h('section', { class: 'bereich filter', id: 'filter-felder', 'aria-label': 'Filter', hidden: !zustand.filterOffen },
     h('div', { class: 'filter-suche' },
       feld('Suche', suche),
       betragFeld('betragMin', 'Betrag ab'),
@@ -296,8 +344,9 @@ export function filterBereich({ konten, kategorien, buchungen }, aktualisiere, n
       feld('Kategorie', kategorieAuswahl),
       feld('Empfänger/Absender', partnerAuswahl),
     ),
-    h('div', { class: 'filter-fuss' }, resetKnopf),
   );
+  zeigeStand();
+  return h('div', {}, h('div', { class: 'filter-zeile' }, umschalter, text, resetKnopf), felder);
 }
 
 function feld(label, steuerelement, zusatz = null) {

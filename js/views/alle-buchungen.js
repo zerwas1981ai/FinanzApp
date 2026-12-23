@@ -3,8 +3,8 @@
 
 import { h } from '../dom.js';
 import * as db from '../db.js';
-import { formatEuro, formatDatum, heuteIso } from '../format.js';
-import { herunterladen, toast, katPunkt, kontoEtikett, auslageMarke, wahlVon, merkeWahl } from '../ui.js';
+import { formatEuro, formatDatum, heuteIso, monatLang } from '../format.js';
+import { herunterladen, toast, katPunkt, kontoEtikett, auslageMarke, wahlVon, merkeWahl, merkeScroll } from '../ui.js';
 import { farbenZuordnung, farbeVon } from '../farben.js';
 import { rueckblickBereich } from './rueckblick.js';
 import { ungewoehnlicheBuchungen } from '../erkennung.js';
@@ -23,6 +23,7 @@ import { umbuchungKnopf } from './kennzahlen.js';
 import { SEITE, zustand, zeigeJahr } from './auswertung-zustand.js';
 import { filterBereich } from './auswertung-filter.js';
 import { analyse } from './auswertung-analyse.js';
+import { dashboard } from './dashboard.js';
 import { kategorieAendern, kontoAendern, inDenPapierkorb } from './auswahl-aendern.js';
 
 let wischDaten = null; // D211: aktuelle Buchungen (inkl. geladener Archivjahre) für das Wischen
@@ -53,11 +54,17 @@ export async function zeigeBuchungen(container, { archivAnmelden = false } = {})
   const [konten, kategorien, buchungen, projekte, archive, budgets, wiederkehrende, geplant, monatsnotizen, relevant, vertraege] = await Promise.all(
     ['konten', 'kategorien', 'buchungen', 'projekte', 'archive', 'budgets', 'wiederkehrend', 'geplant', 'monatsnotizen', 'relevant', 'vertraege'].map((s) => db.alle(s)),
   );
-  zustand.modus = wahlVon('ansicht-auswertungen') ?? 'liste'; // D266: bei jedem neuen Einstieg die Liste
+  if (!wahlVon('ansicht-auswertungen')) { // D266/D287: bei jedem neuen Einstieg das Dashboard des laufenden Monats
+    Object.assign(zustand, { dashMonat: null, dashKonto: null, filterOffen: false });
+    merkeWahl('ansicht-auswertungen', 'dashboard');
+  }
+  zustand.modus = wahlVon('ansicht-auswertungen');
   const gewuenscht = sessionStorage.getItem('finanzapp-bestand');
   if (gewuenscht) {
     sessionStorage.removeItem('finanzapp-bestand');
     zeigeJahr(Number(gewuenscht));
+    zustand.modus = 'liste'; // D287: „Ansehen“ eines Archivjahres zeigt weiter die Liste
+    merkeWahl('ansicht-auswertungen', 'liste');
   }
 
   const { geladen, fehlend } = await ladeArchive(archive, archivAnmelden);
@@ -79,11 +86,14 @@ export async function zeigeBuchungen(container, { archivAnmelden = false } = {})
   const ergebnis = h('div', { class: 'ergebnis' });
   buchungenWischbar(ergebnis, () => wischDaten); // D211
   const neuZeichnen = () => zeigeBuchungen(container);
+  const modusZeile = h('div', { class: 'modus-zeile' });
+  const seite = { ziel: ergebnis, modusZeile, filter: null, neuZeichnen };
   const aktualisiere = () => {
     zustand.sichtbar = SEITE;
     zustand.auswahl?.clear(); // D260: nach neuem Filter nichts Unsichtbares angehakt lassen
-    zeigeErgebnis(ergebnis, daten);
+    zeigeErgebnis(seite, daten);
   };
+  seite.filter = filterBereich(daten, aktualisiere, neuZeichnen);
 
   const archivInfo = fehlend.length > 0
     ? h('p', { class: 'hinweis archiv-hinweis warn-text' },
@@ -98,79 +108,88 @@ export async function zeigeBuchungen(container, { archivAnmelden = false } = {})
 
   container.replaceChildren(...[
     h('h1', { class: 'seitentitel unsichtbar' }, 'Auswertungen'), // D160: nur für Bildschirmleser; D240: Tab heißt Auswertungen
+    modusZeile, // D287: Umschalter ganz oben, der Filter gehört nur zu Liste und Analyse
     archivInfo,
-    filterBereich(daten, aktualisiere, neuZeichnen),
+    seite.filter,
     ergebnis,
   ].filter(Boolean));
-  zeigeErgebnis(ergebnis, daten);
+  zeigeErgebnis(seite, daten);
 }
 
 /* =========================== Ergebnis =========================== */
 
-function zeigeErgebnis(ziel, daten) {
+/** seite = { ziel, modusZeile, filter, neuZeichnen } – die festen Teile der Seite */
+function zeigeErgebnis(seite, daten) {
+  const { ziel, modusZeile, filter, neuZeichnen } = seite;
   const heute = heuteIso();
   const eintraege = filtere(daten.buchungen, zustand.filter, { ...daten, heute });
   const s = summen(eintraege);
   const { von, bis } = zeitraumFuer(zustand.filter, heute);
 
-  // D257: gestaltet wie die Untertabs anderer Seiten (Kästchen, Auswahl blau) und immer direkt unter dem Filter
-  const modusWahl = h('div', { class: 'chips', role: 'group', 'aria-label': 'Ansicht' },
+  // D257: gestaltet wie die Untertabs anderer Seiten (Kästchen, Auswahl blau)
+  const modusWahl = merkeScroll(h('div', { class: 'chips', role: 'group', 'aria-label': 'Ansicht' },
     // D191: Belege; D240: Rückblick wieder da, zwischen Analyse und Belege
-    [['liste', 'Liste'], ['analyse', 'Analyse'], ['rueckblick', 'Rückblick'], ['belege', 'Belege']].map(([wert, text]) => h('button', {
+    [['dashboard', 'Dashboard'], ['liste', 'Liste'], ['analyse', 'Analyse'], ['rueckblick', 'Rückblick'], ['belege', 'Belege']].map(([wert, text]) => h('button', {
       type: 'button',
       class: 'chip',
       'aria-pressed': String(zustand.modus === wert),
-      onclick: () => { zustand.modus = wert; merkeWahl('ansicht-auswertungen', wert); zeigeErgebnis(ziel, daten); },
-    }, text)));
+      onclick: () => { zustand.modus = wert; merkeWahl('ansicht-auswertungen', wert); zeigeErgebnis(seite, daten); },
+    }, text))), 'auswertungen-ansicht');
+  // Drucken steht rechts neben den Umschaltern (D237 Analyse, D287 Dashboard)
+  const zeigeKopf = (drucken = null) => modusZeile.replaceChildren(...[modusWahl, drucken && h('button', {
+    type: 'button', class: `knopf knopf-klein${zustand.modus === 'dashboard' ? ' nur-breit' : ''}`, onclick: drucken, // Dashboard: Drucken nur am PC
+  }, 'Drucken / PDF')].filter(Boolean));
+  filter.hidden = !['liste', 'analyse'].includes(zustand.modus);
 
-  // D240: Rückblick – eigener Monat/Jahr-Wähler; die Filter oben gelten hier nicht
+  if (zustand.modus === 'dashboard') {
+    const inhalt = dashboard(daten, heute, {
+      neu: () => zeigeErgebnis(seite, daten),
+      springe: (modus) => { merkeWahl('ansicht-auswertungen', modus); neuZeichnen().then(() => window.scrollTo(0, 0)); },
+    });
+    zeigeKopf(() => drucke('Dashboard', monatLang(zustand.dashMonat ?? heute.slice(0, 7)), 'druck-dashboard', inhalt));
+    ziel.replaceChildren(inhalt);
+    return;
+  }
+
+  // D240: Rückblick – eigener Monat/Jahr-Wähler, ohne Filter
   if (zustand.modus === 'rueckblick') {
-    const kopf = h('div', { class: 'modus-zeile' }, modusWahl);
-    ziel.replaceChildren(kopf);
+    zeigeKopf();
+    ziel.replaceChildren();
     rueckblickBereich(daten).then((bereich) => {
-      if (zustand.modus !== 'rueckblick' || !kopf.isConnected) return; // inzwischen umgeschaltet
-      ziel.append(bereich, h('p', { class: 'hinweis' }, 'Die Filter oben gelten für Liste und Analyse, nicht für den Rückblick.'));
+      if (zustand.modus !== 'rueckblick' || !ziel.isConnected) return; // inzwischen umgeschaltet
+      ziel.replaceChildren(bereich);
     });
     return;
   }
 
-  // D191: Belege – alle Belege mit eigener Suche (die Filter oben gelten hier nicht)
+  // D191: Belege – alle Belege mit eigener Suche, ohne Filter
   if (zustand.modus === 'belege') {
     const belegDaten = { ...daten, wiederkehrend: daten.wiederkehrende };
+    zeigeKopf();
     ziel.replaceChildren(
-      h('div', { class: 'modus-zeile' }, modusWahl),
       belegeBereich(belegDaten, (x) => {
         if (x.quelle === 'buchung') {
           if (x.ref.archivJahr) toast(`Archiv ${x.ref.archivJahr}: nur lesen.`);
           else oeffneBuchungsdialog(x.ref);
         } else if (x.quelle === 'relevant') relevantDialog(x.ref, belegDaten);
         else vertragDialog(x.ref, belegDaten);
-      }, { hinweis: 'Die Filter oben gelten für Liste und Analyse, nicht für die Belege.' }));
+      }));
     return;
   }
   const karte = summenKarte(s, von, bis && bis < heute ? bis : heute); // D121: angezeigt wird höchstens bis heute
   const inhalt = zustand.modus === 'liste'
-    ? liste(eintraege, daten, () => zeigeErgebnis(ziel, daten))
-    : analyse(eintraege, daten, heute, () => zeigeErgebnis(ziel, daten));
-  ziel.replaceChildren(
-    // D237: „Drucken / PDF“ rechts neben den Umschaltern, solange die Analyse gewählt ist
-    // D257: Umschalter vor der Summenkarte, damit er beim Wechseln nicht springt
-    h('div', { class: 'modus-zeile' }, modusWahl,
-      zustand.modus === 'analyse' && h('button', {
-        type: 'button', class: 'knopf knopf-klein', onclick: () => druckeAnalyse(karte, inhalt),
-      }, 'Drucken / PDF')),
-    karte,
-    inhalt,
-  );
+    ? liste(eintraege, daten, () => zeigeErgebnis(seite, daten))
+    : analyse(eintraege, daten, heute, () => zeigeErgebnis(seite, daten));
+  zeigeKopf(zustand.modus === 'analyse' && (() => drucke('Analyse', null, '', karte, inhalt)));
+  ziel.replaceChildren(karte, inhalt);
 }
 
-/** D237: Druckansicht der Analyse (gleiche Druckregeln wie bei den relevanten Ausgaben, D144) */
-function druckeAnalyse(karte, inhalt) {
-  const bereich = h('div', { id: 'druckbereich', class: 'druck-rueckblick druck-analyse' },
-    h('h1', {}, 'Analyse'),
+/** D237: Druckansicht von Analyse und Dashboard (gleiche Druckregeln wie bei den relevanten Ausgaben, D144) */
+function drucke(titel, zusatz, klasse, ...inhalt) {
+  const bereich = h('div', { id: 'druckbereich', class: `druck-rueckblick druck-analyse ${klasse}`.trim() },
+    h('h1', {}, [titel, zusatz].filter(Boolean).join(' ')),
     h('p', {}, `Stand ${formatDatum(heuteIso())}`),
-    karte.cloneNode(true),
-    inhalt.cloneNode(true));
+    inhalt.map((x) => x.cloneNode(true)));
   document.getElementById('druckbereich')?.remove();
   document.body.append(bereich);
   const weg = () => { bereich.remove(); window.removeEventListener('afterprint', weg); };

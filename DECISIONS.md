@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D286 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v179
+**Stand:** D287 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v180
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -25,16 +25,17 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Abstimm-Erinnerung nach 10 Tagen (D145 → D236), dafür gibt es den Monatsabschluss (D206)
 - Notfall-Mappe (D168 → D236) und Preisentwicklung im Vertrag (D166 → D236)
 - Logos (Bank, Empfänger) dauerhaft nicht – Konten haben stattdessen Farben (D228, D236)
-- Bereich „Einnahmen und Ausgaben“ in der Analyse (D237 → D240), der Rückblick zeigt das besser
+- Bereich „Einnahmen und Ausgaben“ in der Analyse (D237 → D240); als Diagramm steht das jetzt im Dashboard (D287)
 - Eigener Hinweis „Zählerstände ablesen“ (D233 → D238) und Archiv-Erinnerung (D185 → D239)
 
 **Aufbau der Oberfläche:**
 - Seitenüberschriften gibt es nicht mehr sichtbar; in der Übersicht steht „Übersicht“ im Kennzahlen-Kasten (D160, D164)
-- Haupt-Tab **Auswertungen** (bis D240 „Alle Buchungen“, intern weiter `buchungen`): Liste · Analyse · Rückblick · Belege (D179, D191, D240); Analyse mit „Drucken / PDF“ (D237); Rückblick wieder wie D156, jetzt als Umschalter statt Dialog (D240), mit 6 Monate · Jahr (D241, „Monat“ mit D244 ausgebaut) und Spalten untereinander (D241), Ø der 6 Vormonate mit Pfeil und Buchungen per Antippen (D242), diese drucken oder als CSV (D243)
+- Haupt-Tab **Auswertungen** (bis D240 „Alle Buchungen“, intern weiter `buchungen`): Dashboard · Liste · Analyse · Rückblick · Belege (D179, D191, D240, D287); Analyse mit „Drucken / PDF“ (D237); Rückblick wieder wie D156, jetzt als Umschalter statt Dialog (D240), mit 6 Monate · Jahr (D241, „Monat“ mit D244 ausgebaut) und Spalten untereinander (D241), Ø der 6 Vormonate mit Pfeil und Buchungen per Antippen (D242), diese drucken oder als CSV (D243)
+- Auswertungen: Umschalter ganz oben, Filter eingeklappt hinter einem Knopf und nur bei Liste und Analyse; Dashboard mit eigenem Monat und Konto (D287)
 - Projekte: Umschalter Finanzierung · Projekte · Relevante Ausgaben · Auslagen (D153, D161, D191, D214, D265)
 - Annahmen: Umschalter Budgets · Wiederkehrende · Verträge · Energie · Geplante (D160, D191, D193, D233)
 - Die Untertabs (Projekte, Annahmen, Stammdaten) bleiben beim Scrollen oben fixiert (D193)
-- Bei jedem neuen Einstieg in einen Tab ist der erste Umschalter offen (Übersicht: „Alle Konten“, Auswertungen: Liste); die Wahl gilt nur, solange man im Tab bleibt (D266)
+- Bei jedem neuen Einstieg in einen Tab ist der erste Umschalter offen (Übersicht: „Alle Konten“, Auswertungen: Dashboard, D287); die Wahl gilt nur, solange man im Tab bleibt (D266)
 - Stammdaten: Umschalter Konten · Kategorien · Empfänger · Daten & Sicherheit · Papierkorb · Einstellungen (D180, D205, D236)
 - Übersicht: Monat per Wischen wechseln (D200); Wolke oben zeigt den letzten Drive-Abgleich (D202)
 - Buchungen wischen: rechts = Papierkorb, links = Kopie (D211, am Handy bestätigt); Sicherungsdatei wahlweise mit Passwort (D212)
@@ -3479,3 +3480,23 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - Prognose Monatsende, Budgetbalken und Zeitleiste bleiben unverändert (weiter mit vollem Budget); es ändern sich nur
   die Form der Verlaufslinie, der niedrigste erwartete Stand und der Tag „unter Mindestsaldo ab“.
 - Zukunftsmonate verteilen das Budget wie bisher auf alle Tage (dort ist das schon der feste Tagessatz).
+
+## D287 – Auswertungen: Dashboard als erste Ansicht, Filter eingeklappt
+*Wunsch des Nutzers, 23.12.2026 (Schritt 1 des Layout-Vorschlags; ändert D257 und D266)*
+- Neue erste Ansicht **Dashboard**: ein Monat auf einen Blick, mit eigener Monatswahl ‹ › (erster erfasster bis laufender
+  Monat) und Kontowahl. Beide sind unabhängig von den Filtern und beginnen bei jedem Einstieg mit dem laufenden Monat
+  und allen Konten.
+- Kennzahlen: Ausgaben und Einnahmen mit Unterschied zum Vormonat in Euro (laufender Monat: nur bis zum gleichen Tag),
+  Saldo (laufender Monat: samt Erwartetem bis Monatsende), tiefster Kontostand (heute oder an einem Monatsende der
+  nächsten 12 Monate – Tage dazwischen können tiefer liegen).
+- Diagramme: Einnahmen/Ausgaben je Monat (Erwartetes blass), Ausgabentempo gegen den Vormonat, Kontostand 12 Monate
+  voraus; Antippen zeigt den genauen Wert. Einnahmen blau, Ausgaben orange (auch bei Farbsehschwäche unterscheidbar).
+- Kategorien führen zur Analyse, Budgets zur Liste – jeweils mit passendem Filter. Budgets zählen Vorgemerktes mit, die
+  Auswertungen nicht; der Anteil steht deshalb dabei („inkl. … vorgemerkt“). Vergangene Monate zeigen nur Monatsbudgets.
+- „Was auffällt“ (nur Regeln, keine KI): kommender Monat mit dem größten Minus (nächste 6), überschrittene Budgets,
+  größte Ausgabe außer der Reihe (nicht wiederkehrend und nicht genauso im Vormonat).
+- Gezählt wird wie in der Analyse: gebucht, bis heute, ohne Umbuchungen und offene Auslagen. Erwartetes kommt
+  unverändert aus der Prognose und wird nicht gespeichert.
+- Der Umschalter steht ganz oben. Der Filter ist eingeklappt hinter „Filter (Anzahl)“; daneben steht, was gerade gilt,
+  und „Zurücksetzen“. Bei Dashboard, Rückblick und Belegen ist er ausgeblendet, die Hinweise dazu entfallen.
+- „Ansehen“ eines Archivjahres öffnet weiter die Liste. „Drucken / PDF“ gibt es fürs Dashboard am PC.

@@ -80,7 +80,7 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
      immer sichtbar (komprimiert, aufklappbar), Folgejahre bis 2050 einzeln
      ein- und ausblendbar. Zukunftswerte optisch klar als Annahme
      gekennzeichnet (z. B. kursiv oder schraffiert).
-2. Auswertungen (bis D240 „Alle Buchungen“; Umschalter Liste · Analyse · Rückblick · Belege, D191/D240): über alle Konten filtern, sortieren, analysieren (Analyse mit „Drucken / PDF“, D237; Rückblick 6 Monate · Jahr als eigener Umschalter mit Ø der 6 Vormonate, Pfeil und Buchungen per Antippen – drucken oder als CSV, D156/D240–D243); nur gebuchte
+2. Auswertungen (bis D240 „Alle Buchungen“; Umschalter Dashboard · Liste · Analyse · Rückblick · Belege, D191/D240/D287; Filter eingeklappt, nur bei Liste und Analyse): über alle Konten filtern, sortieren, analysieren (Analyse mit „Drucken / PDF“, D237; Rückblick 6 Monate · Jahr als eigener Umschalter mit Ø der 6 Vormonate, Pfeil und Buchungen per Antippen – drucken oder als CSV, D156/D240–D243); nur gebuchte
    Buchungen bis heute (D120/D121); Filter "ohne Beleg" vorerst entfallen (D123)
 3. Projekte (Umschalter Finanzierung · Projekte · Relevante Ausgaben · Auslagen, D153/D191/D214/D265): Einmalausgaben (echte und geplante Buchungen) einem Projekt
    zuordnen, z. B. Umbau oder Urlaub; Gesamtkosten mit optionalem Rahmen.
@@ -130,4 +130,3 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
 - App-Login: Pflicht-Passwort für alle Geräte (über Drive abgeglichen), je Gerät
   ersetzbar durch Passkey (siehe DECISIONS.md D83)
 - Dark- und Hell-Modus umschaltbar, Schriftgröße je Gerät (D177); schlichtes, modernes Design
-
