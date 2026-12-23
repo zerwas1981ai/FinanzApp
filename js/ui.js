@@ -251,10 +251,11 @@ export function richteErklaerungenEin(wurzel) {
  * Einklappbarer Bereich (D112): Kopfzeile mit ▸, Titel und rechts einem Wert; Inhalt erst nach Antippen.
  * offen: Startzustand; beiWechsel(offen) merkt sich den Zustand (z. B. solange die App offen ist).
  */
-export function klappBereich({ klasse = '', titel, zusatz = null, rechts = null, offen = false, beiWechsel = null }, ...inhalt) {
+/** unter (D288): zweite, kleinere Zeile unter dem Titel */
+export function klappBereich({ klasse = '', titel, unter = null, zusatz = null, rechts = null, offen = false, beiWechsel = null }, ...inhalt) {
   const d = h('details', { class: `bereich klapp-bereich ${klasse}`.trim(), open: offen },
     h('summary', { class: 'klapp-kopf' },
-      h('span', { class: 'klapp-titel' }, h('span', { class: 'klapp-text' }, titel), zusatz),
+      h('span', { class: 'klapp-titel' }, h('span', { class: 'klapp-text' }, titel, unter && h('span', { class: 'klapp-unter' }, unter)), zusatz),
       rechts && h('span', { class: 'klapp-wert' }, rechts)),
     h('div', { class: 'klapp-inhalt' }, ...inhalt));
   if (beiWechsel) d.addEventListener('toggle', () => beiWechsel(d.open));

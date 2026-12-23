@@ -171,14 +171,14 @@ function budgetStand({ hauptBuchungen, buchungen, kategorien, budgets, zl, monat
     .sort((a, b) => b.ist / b.budget - a.ist / a.budget);
 }
 
-/** Kontostand heute, Ende dieses Monats und am Ende der Monate der Zeitleiste; dazu der tiefste Punkt */
-function kontostandVerlauf(zl, heute, kontoId) {
+/** Kontostand heute, Ende dieses Monats und am Ende der nächsten 12 Monate; dazu der tiefste Punkt (auch Übersicht, D288) */
+export function kontostandVerlauf(zl, heute, kontoId = null) {
   const kd = kontoId ? zl.start.jeKonto.get(kontoId) : null;
   const zeilen = kontoId ? zl.jeKonto.get(kontoId) ?? [] : zl.gesamt;
   const stand = [
     { monat: null, stand: kontoId ? kd?.heute ?? 0 : zl.start.gesamtHeute },
     { monat: heute.slice(0, 7), stand: kontoId ? kd?.prognose ?? 0 : zl.start.gesamtPrognose },
-    ...zeilen.map((z) => ({ monat: z.monat, stand: z.stand })),
+    ...zeilen.filter((z) => z.monat <= plusMonate(heute.slice(0, 7), 12)).map((z) => ({ monat: z.monat, stand: z.stand })),
   ];
   return { stand, tiefster: stand.reduce((min, x) => (x.stand < min.stand ? x : min)) };
 }

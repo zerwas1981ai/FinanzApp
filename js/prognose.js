@@ -632,3 +632,18 @@ export function mindestsaldoWarnungen(zl) {
   }
   return warnungen;
 }
+
+/**
+ * D288: „Noch erwartet“ über alle Konten bis Monatsende (start = monatsprognose):
+ * { termine (nach Datum, ohne Umbuchungen), budgetRest, summe }. Umbuchungen heben sich in der Summe auf;
+ * bleibt etwas übrig (Gegenkonto archiviert), steckt es in der Summe.
+ */
+export function erwartetGesamt(start) {
+  const konten = [...start.jeKonto.values()];
+  const summe = (feld) => konten.reduce((s, kd) => s + kd[feld], 0);
+  return {
+    termine: konten.flatMap((kd) => kd.termine).filter((t) => t.wiederkehrend.art !== 'umbuchung').sort((a, b) => a.datum.localeCompare(b.datum)),
+    budgetRest: summe('rest'),
+    summe: summe('offenWirkung') - summe('rest'),
+  };
+}

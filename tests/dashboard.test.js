@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dashboardWerte, ersterMonat, zusammengezaehlt } from '../js/dashboard.js';
-import { zeitleiste } from '../js/prognose.js';
+import { dashboardWerte, ersterMonat, kontostandVerlauf, zusammengezaehlt } from '../js/dashboard.js';
+import { erwartetGesamt, zeitleiste } from '../js/prognose.js';
 
 // Erfundene Daten
 const heute = '2026-11-10';
@@ -100,4 +100,19 @@ test('D287: nur ein Konto', () => {
   assert.equal(ersterMonat(buchungen, heute), '2026-10');
   assert.equal(ersterMonat(buchungen, heute, 'karte'), '2026-11');
   assert.equal(ersterMonat([], heute), '2026-11');
+});
+
+test('D288: „Noch erwartet“ über alle Konten – ohne Umbuchungen, mit Budgetrest', () => {
+  const umbuchung = { id: 'wu', bezeichnung: 'Sparen', art: 'umbuchung', kontoId: 'giro', gegenkontoId: 'karte', kategorieId: null, intervall: 'monatlich',
+    start: '2026-11-20', stufen: [{ ab: '2026-11-20', betragCent: 5000 }], ausnahmen: [], erstelltAm: '2026-11-01T00:00:00Z' };
+  const start = zeitleiste({ konten, kategorien, buchungen, budgets, wiederkehrende: [...wiederkehrende, umbuchung], geplant }, heute, '2026-12').start;
+  const e = erwartetGesamt(start);
+  assert.deepEqual(e.termine.map((t) => t.wiederkehrend.id), ['w']);
+  assert.equal(e.budgetRest, 9000);
+  assert.equal(e.summe, 300000 - 9000);
+});
+
+test('D288: tiefster Stand nur aus den nächsten 12 Monaten, auch bei längerer Zeitleiste', () => {
+  const lang = zeitleiste({ konten, kategorien, buchungen, budgets, wiederkehrende, geplant }, heute, '2029-12');
+  assert.equal(kontostandVerlauf(lang, heute).stand.at(-1).monat, '2027-11');
 });

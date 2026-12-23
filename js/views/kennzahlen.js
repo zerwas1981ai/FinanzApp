@@ -1,5 +1,5 @@
 // Übersicht (Etappe 4):
-// - oben: kompakte Kennzahlen, Mindestsaldo-Warnung, Budgethinweise
+// - oben: Gesamtstand mit Prognosen; „Zu erledigen“ mit Mindestsaldo-Warnung und allen Hinweisen (D288)
 // - je Konto: "Noch erwartet bis Monatsende" mit offenen wiederkehrenden Terminen und
 //   den Budgets, die dieses Konto belasten – genau das, was die Prognose ausmacht.
 
@@ -7,7 +7,7 @@ import { h } from '../dom.js';
 import * as db from '../db.js';
 import { formatEuro, formatDatum, formatMonat, formatProzent, formatTag, heuteIso, istGueltigesDatum } from '../format.js';
 import { dialog, eingabe, toast, datenGeaendert, auswahl, klappBereich, katPunkt, kontoEtikett } from '../ui.js';
-import { plusMonate, plusTage, annahmeTitel, budgetBuchungen, budgetHauptVon } from '../prognose.js';
+import { plusMonate, plusTage, annahmeTitel, budgetBuchungen, budgetHauptVon, erwartetGesamt } from '../prognose.js';
 import { farbenZuordnung } from '../farben.js';
 import { budgetMitVorschlag, merkeHinweis } from '../annahmen.js';
 import { oeffneBuchungsdialog } from './buchung-dialog.js';
@@ -20,42 +20,74 @@ const mitVorzeichen = (cent) => (cent > 0 ? '+' : '') + formatEuro(cent);
 
 /* =========================== Kennzahlen oben =========================== */
 
-export function kennzahlenBereich(p, daten, heute, warnungen = p.warnungen, jahresendeCent = null) {
-  const monat = monatText(p.monat);
-  return h('section', { class: 'kennzahlen', 'aria-label': 'Kennzahlen' },
-    warnungen.length > 0 && h('div', { class: 'warnkarte', role: 'status' },
-      h('strong', {}, '⚠ Mindestsaldo'),
-      warnungen.map((w) => h('p', {}, {
-        heute: () => `${w.konto.name} liegt heute unter dem Mindestsaldo: ${formatEuro(w.standCent)} (Mindestsaldo ${formatEuro(w.konto.mindestsaldoCent)}).`,
-        // D247: geprüft wird der niedrigste erwartete Tagesstand; D248: mit dem ersten Tag darunter
-        monatsende: () => `${w.konto.name} kann bis zum Monatsende (${monat}) unter den Mindestsaldo fallen` +
-          (w.unterAb ? ` – ab dem ${formatDatum(w.unterAb)}: ` : ': ') +
-          `niedrigster erwarteter Stand ${formatEuro(w.standCent)}, Mindestsaldo ${formatEuro(w.konto.mindestsaldoCent)}.`,
-        // D249: mit Tag; Betrag = niedrigster erwarteter Stand in diesem Monat
-        zukunft: () => `${w.konto.name} fällt voraussichtlich ` +
-          (w.unterAb ? `am ${formatDatum(w.unterAb)}` : `im ${monatText(w.monat)}`) + ' erstmals unter den Mindestsaldo: ' +
-          `niedrigster erwarteter Stand ${formatEuro(w.standCent)}, Mindestsaldo ${formatEuro(w.konto.mindestsaldoCent)}.`,
-      }[w.wann]()))),
+/**
+ * D288: Gesamtstand groß, daneben die Prognosen und der tiefste Stand der nächsten 12 Monate.
+ * tiefster: { monat, stand } aus `kontostandVerlauf` (monat null = heute)
+ */
+export function kennzahlenBereich(p, heute, jahresendeCent, tiefster) {
+  const wert = (titel, cent, zusatz = null) => h('div', { class: 'kz' },
+    h('div', { class: 'klein' }, titel),
+    h('div', { class: 'kz-wert annahme' + (cent < 0 ? ' negativ' : '') }, formatEuro(cent)),
+    zusatz && h('div', { class: 'klein' }, zusatz));
+  return h('section', { class: 'bereich kz-kasten', 'aria-label': 'Kennzahlen' },
+    h('div', { class: 'kz kz-gross' },
+      h('div', { class: 'klein' }, 'Alle Konten heute'),
+      h('div', { class: 'kz-wert' + (p.gesamtHeute < 0 ? ' negativ' : '') }, formatEuro(p.gesamtHeute))),
+    wert('Prognose Monatsende', p.gesamtPrognose),
+    // D116: Stand Ende Dezember; im Dezember selbst dasselbe wie das Monatsende
+    jahresendeCent != null && heute.slice(5, 7) !== '12' && wert(`Prognose Jahresende ${heute.slice(0, 4)}`, jahresendeCent),
+    wert('Tiefster Stand (12 Monate)', tiefster.stand, tiefster.monat ? `Ende ${monatText(tiefster.monat)}` : 'heute'));
+}
 
-    // D164: Überschrift „Übersicht“ im Kasten – wie bei Projekte oder relevanten Ausgaben; darunter das Raster
-    h('div', { class: 'bereich kz-kasten' },
-      h('h2', { class: 'kz-titel' }, 'Übersicht'),
-      h('div', { class: 'kz-leiste' },
-      h('div', { class: 'kz' },
-        h('div', { class: 'klein' }, 'Alle Konten heute'),
-        h('div', { class: 'kz-wert' + (p.gesamtHeute < 0 ? ' negativ' : '') }, formatEuro(p.gesamtHeute))),
-      h('div', { class: 'kz' },
-        h('div', { class: 'klein' }, 'Prognose Monatsende'),
-        h('div', { class: 'kz-wert annahme' + (p.gesamtPrognose < 0 ? ' negativ' : '') }, formatEuro(p.gesamtPrognose))),
-      // D116: Stand Ende Dezember über alle Konten (aus der Zeitleiste)
-      jahresendeCent != null && h('div', { class: 'kz' },
-        h('div', { class: 'klein' }, `Prognose Jahresende ${heute.slice(0, 4)}`),
-        h('div', { class: 'kz-wert annahme' + (jahresendeCent < 0 ? ' negativ' : '') }, formatEuro(jahresendeCent))),
-      // Die drei wählbaren Kategorien sind entfallen (D75 Handy, D78 auch am PC),
-      // die Kacheln „Einnahmen/Ausgaben des Monats“ ebenso (D115); „Frei verfügbar“ wieder ausgebaut (D169)
-      ),
-    ),
-  );
+/** D288: Mindestsaldo-Warnungen als aufklappbare Zeilen in „Zu erledigen“ (je Konto eine) */
+const warnungOffen = new Set();
+export function warnZeilen(warnungen, p) {
+  const monat = monatText(p.monat);
+  return warnungen.map((w) => {
+    const mindest = formatEuro(w.konto.mindestsaldoCent);
+    const wann = {
+      heute: () => 'heute',
+      monatsende: () => (w.unterAb ? `ab ${formatDatum(w.unterAb)}` : `bis Ende ${monat}`),
+      zukunft: () => (w.unterAb ? `ab ${formatDatum(w.unterAb)}` : `im ${monatText(w.monat)}`),
+    }[w.wann]();
+    const text = {
+      heute: () => `${w.konto.name} liegt heute unter dem Mindestsaldo: ${formatEuro(w.standCent)} (Mindestsaldo ${mindest}).`,
+      // D247: geprüft wird der niedrigste erwartete Tagesstand; D248: mit dem ersten Tag darunter
+      monatsende: () => `${w.konto.name} kann bis zum Monatsende (${monat}) unter den Mindestsaldo fallen` +
+        (w.unterAb ? ` – ab dem ${formatDatum(w.unterAb)}: ` : ': ') +
+        `niedrigster erwarteter Stand ${formatEuro(w.standCent)}, Mindestsaldo ${mindest}.`,
+      // D249: mit Tag; Betrag = niedrigster erwarteter Stand in diesem Monat
+      zukunft: () => `${w.konto.name} fällt voraussichtlich ` +
+        (w.unterAb ? `am ${formatDatum(w.unterAb)}` : `im ${monatText(w.monat)}`) + ' erstmals unter den Mindestsaldo: ' +
+        `niedrigster erwarteter Stand ${formatEuro(w.standCent)}, Mindestsaldo ${mindest}.`,
+    }[w.wann]();
+    return klappBereich({
+      klasse: 'hinweise-klapp warnung',
+      titel: `${w.konto.name} unter Mindestsaldo`,
+      unter: `${wann}: ${w.wann === 'heute' ? '' : 'erwartet '}${formatEuro(w.standCent)}`,
+      offen: warnungOffen.has(w.konto.id),
+      beiWechsel: (o) => { if (o) warnungOffen.add(w.konto.id); else warnungOffen.delete(w.konto.id); },
+    }, h('p', { class: 'todo-text' }, text));
+  });
+}
+
+/**
+ * D288: Alle Hinweise in einer Karte. In „Alle Konten“ offen, beim einzelnen Konto zugeklappt,
+ * damit der Monat gleich zu sehen ist; die Wahl gilt, solange die App offen ist.
+ */
+const todoOffen = { alle: true, konto: false };
+export function todoBereich(warnungen, hinweise, ansicht) {
+  const zeilen = [...warnungen, ...hinweise.filter(Boolean)];
+  if (zeilen.length === 0) return null;
+  const n = zeilen.length;
+  return klappBereich({
+    klasse: 'todo',
+    titel: 'Zu erledigen',
+    rechts: h('span', { class: 'klapp-wert-text' + (warnungen.length ? ' warn-text' : '') },
+      (warnungen.length ? '⚠ ' : '') + `${n} ${n === 1 ? 'Hinweis' : 'Hinweise'}`),
+    offen: todoOffen[ansicht],
+    beiWechsel: (o) => { todoOffen[ansicht] = o; },
+  }, ...zeilen);
 }
 
 /* ================= Umbuchungen ein-/ausblenden (D76 Handy, D78 auch am PC) ================= */
@@ -213,6 +245,49 @@ export function erwartetBereich(kd, daten) {
 }
 
 /**
+ * D288: „Noch erwartet“ über alle Konten: offene Termine nach Datum (ohne Umbuchungen, die heben sich auf)
+ * und der offene Rest aller Budgets. Antippen öffnet denselben Dialog wie beim einzelnen Konto.
+ */
+let erwartetAlle = false;
+const ERWARTET_ZEILEN = 6;
+export function erwartetGesamtBereich(p, daten) {
+  const { termine, budgetRest, summe } = erwartetGesamt(p);
+  if (termine.length === 0 && budgetRest === 0) return null;
+  const heute = heuteIso();
+  const kontoNach = new Map(daten.konten.map((k) => [k.id, k]));
+  const zeilen = termine.map((t, i) => {
+    const titel = annahmeTitel(t.wiederkehrend, daten.kategorien);
+    const status = t.datum === heute ? 'heute' : t.ueberfaellig ? 'überfällig' : null;
+    return h('li', { hidden: !erwartetAlle && i >= ERWARTET_ZEILEN }, h('button', {
+      type: 'button', title: `${titel} · ${kontoNach.get(t.wiederkehrend.kontoId)?.name ?? ''}`, onclick: () => terminDialog(t, titel),
+    },
+      h('span', { class: 'klein eg-datum' }, `${t.datum.slice(8, 10)}.${t.datum.slice(5, 7)}.`),
+      h('span', { class: 'eg-titel' }, titel),
+      status && h('span', { class: 'marke' + (t.ueberfaellig ? ' marke-warn' : '') }, status),
+      h('span', { class: 'betrag annahme' + (t.wirkung > 0 ? ' plus' : '') }, mitVorzeichen(t.wirkung))));
+  });
+  const mehr = termine.length > ERWARTET_ZEILEN && h('button', {
+    type: 'button',
+    class: 'knopf knopf-klein',
+    onclick: () => {
+      erwartetAlle = !erwartetAlle;
+      zeilen.forEach((z, i) => { z.hidden = !erwartetAlle && i >= ERWARTET_ZEILEN; });
+      beschrifte();
+    },
+  });
+  const beschrifte = () => { mehr.textContent = erwartetAlle ? 'Weniger anzeigen' : `${termine.length - ERWARTET_ZEILEN} weitere anzeigen`; };
+  if (mehr) beschrifte();
+  return h('section', { class: 'bereich erwartet-gesamt', 'aria-labelledby': 'titel-erwartet-gesamt' },
+    h('div', { class: 'bereich-kopf' },
+      h('h2', { id: 'titel-erwartet-gesamt' }, `Noch erwartet im ${monatText(p.monat).split(' ')[0]}`),
+      h('span', { class: 'betrag annahme' + (summe < 0 ? ' negativ' : summe > 0 ? ' plus' : '') }, mitVorzeichen(summe))),
+    h('ul', {}, zeilen,
+      budgetRest > 0 && h('li', { class: 'eg-budget' },
+        h('span', { class: 'eg-titel' }, 'Noch frei in den Budgets'), h('span', { class: 'betrag annahme' }, formatEuro(-budgetRest)))),
+    mehr);
+}
+
+/**
  * Kleiner Dialog für einen offenen Posten: Buchen, Verschieben oder Überspringen.
  * t.quelle: 'wiederkehrend' (Termin einer wiederkehrenden Buchung) oder 'geplant' (Einmalbuchung).
  */
@@ -292,7 +367,8 @@ export function hinweisBereich(hinweise, daten) {
 
   return klappBereich({
     klasse: 'hinweise-klapp',
-    titel: `${gezeigt.length === 1 ? '1 Budgethinweis' : `${gezeigt.length} Budgethinweise`} · ${namen}`,
+    titel: gezeigt.length === 1 ? '1 Budgethinweis' : `${gezeigt.length} Budgethinweise`,
+    unter: namen,
     offen: hinweiseOffen,
     beiWechsel: (offen) => { hinweiseOffen = offen; },
   }, h('div', { class: 'hinweiskarten' }, gezeigt.map((x) => {

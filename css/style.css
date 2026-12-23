@@ -140,41 +140,94 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 :root[data-theme="dunkel"] .icon-sonne { display: block; }
 :root[data-theme="dunkel"] .icon-mond { display: none; }
 
-/* Schmale Fenster (Tablet): 5 Tabs passen nur ohne Symbole in die Kopfzeile */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .nav a { padding: 8px 10px; }
-  .nav a svg { display: none; }
+/* D289: „Neue Buchung“ gehört zum Menü und schwebt nicht mehr über den Beträgen */
+.neu-knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
+  min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--radius-klein);
+  background: var(--akzent); color: var(--auf-akzent); font: inherit; font-weight: 600; cursor: pointer;
+}
+.neu-knopf svg { width: 20px; height: 20px; stroke-width: 2.5; }
+.neu-knopf:hover { background: var(--akzent-hover); }
+a.icon-knopf[aria-current="page"] { color: var(--akzent); background: var(--akzent-leicht); border-color: var(--akzent); }
+.kopf-titel, .knopf-text, .kopf-stammdaten { display: none; }
+
+/* PC: Menü links an der Seite */
+@media (min-width: 1024px) {
+  body { padding-left: 216px; }
+  .kopf {
+    position: fixed; inset: 0 auto 0 0; width: 216px; overflow-y: auto;
+    background: var(--flaeche); backdrop-filter: none; -webkit-backdrop-filter: none;
+    border-bottom: 0; border-right: 1px solid var(--rand);
+  }
+  .kopf-innen { flex-direction: column; align-items: stretch; gap: 4px; min-height: 100%; padding: 18px 12px; }
+  .logo { margin: 0 8px 14px; }
+  .nav { flex-direction: column; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--rand); }
+  .nav a { padding: 10px 12px; }
+  .neu-knopf { order: -1; margin-bottom: 10px; }
+  .kopf .icon-knopf:not(.kopf-stammdaten), .kopf .sync-knopf:not([hidden]) {
+    display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: auto; min-height: 40px; padding: 8px 12px;
+    border: 0; background: none; color: var(--text-2); font: inherit; font-size: .95rem; font-weight: 500; text-align: left;
+  }
+  .kopf .icon-knopf:hover, .kopf .sync-knopf:hover { background: var(--flaeche-2); color: var(--text); }
+  .kopf .sync-knopf { order: 1; }
+  .kopf .sync-symbol { width: 20px; text-align: center; flex: none; }
+  .kopf .sync-knopf[data-zustand] .sync-text { font-size: .9rem; min-width: 0; }
+  .kopf .sync-knopf[data-zustand="ok"] .sync-text:not(:empty)::before { content: "Abgeglichen "; }
+  .kopf .sync-knopf[data-zustand="ok"] { color: var(--einnahme); }
+  .kopf .sync-knopf:is([data-zustand="fehler"], .sync-offen, .sync-alt) { color: var(--warnung); }
+  .kopf .sync-knopf.sync-offen { background: var(--warnung-leicht); }
+  .kopf .sync-knopf:is([data-zustand="anmelden"], [data-zustand="konflikt"]):not(.sync-offen, .sync-alt) { color: var(--akzent); }
+  .knopf-text { display: inline; }
 }
 
-/* Handy: Navigation als Leiste unten */
+/* Schmale Fenster (Tablet): Kopfzeile oben, 5 Tabs passen nur ohne Symbole; „+“ ohne Text */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .kopf-innen { gap: 10px; }
+  .nav a { padding: 8px 8px; }
+  .nav a svg, .logo-name { display: none; }
+  .neu-knopf { order: 9; width: 40px; padding: 0; }
+  .neu-knopf span { display: none; }
+}
+
+/* Handy: Navigation als Leiste unten, das Plus in der Mitte, Stammdaten oben rechts (D289) */
 @media (max-width: 767px) {
   /* Weichzeichner würde die feste Leiste an die Kopfzeile "kleben" – auf dem Handy daher aus */
   .kopf { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .kopf-innen { gap: 6px; }
+  .logo { min-width: 0; }
+  .logo img, .logo-name, .nav .nav-stammdaten { display: none; }
+  .kopf-titel { display: block; font-size: 1.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kopf-stammdaten { display: grid; }
+  .kopf .icon-knopf { flex: none; width: 40px; height: 40px; }
+  .kopf .sync-knopf { height: 40px; padding: 0 10px; min-width: 0; }
   .nav {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 20;
-    justify-content: space-around;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
     gap: 0;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     background: var(--flaeche);
     border-top: 1px solid var(--rand);
   }
   .nav a {
-    flex: 1;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
     padding: 6px 2px;
-    font-size: .7rem;
+    font-size: .75rem;
     line-height: 1.15;
     text-align: center;
-    white-space: normal; /* 5 Tabs: "Alle Buchungen" darf umbrechen */
   }
   .nav a svg { width: 22px; height: 22px; }
   .nav a[aria-current="page"] { background: transparent; }
+  .neu-knopf { justify-self: center; width: 52px; height: 48px; padding: 0; border-radius: var(--radius-gross); }
+  .neu-knopf svg { width: 26px; height: 26px; }
+  .neu-knopf span { display: none; }
 }
 
 /* ---------- Inhalt ---------- */
@@ -182,12 +235,15 @@ svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; 
 main {
   max-width: 980px;
   margin: 0 auto;
-  padding: 14px 16px calc(var(--nav-hoehe) + 100px + env(safe-area-inset-bottom));
+  padding: 14px 16px calc(var(--nav-hoehe) + 28px + env(safe-area-inset-bottom));
   outline: none;
 }
 
 @media (min-width: 768px) {
-  main { padding-bottom: 110px; }
+  main { padding-bottom: 40px; }
+}
+@media (min-width: 1024px) {
+  main { max-width: 1200px; padding: 20px 24px 40px; } /* D289 */
 }
 
 .seitentitel { font-size: 1.35rem; margin: 2px 0 12px; }
@@ -493,29 +549,6 @@ fieldset.feld { border: none; padding: 0; margin: 0 0 14px; }
 .plus { color: var(--einnahme); }
 .gedaempft { color: var(--text-2); }
 .betrag { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
-
-/* Runder Knopf "Neue Buchung" */
-.fab {
-  position: fixed;
-  right: max(20px, calc((100vw - 980px) / 2 + 20px));
-  bottom: calc(var(--nav-hoehe) + 20px + env(safe-area-inset-bottom));
-  z-index: 15;
-  width: 58px;
-  height: 58px;
-  border-radius: var(--radius-gross);
-  border: none;
-  background: var(--akzent);
-  color: var(--auf-akzent);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  box-shadow: 0 6px 18px rgba(37, 99, 235, .35);
-}
-.fab svg { width: 28px; height: 28px; stroke-width: 2.5; }
-.fab:hover { background: var(--akzent-hover); }
-@media (min-width: 768px) {
-  .fab { bottom: 32px; }
-}
 
 /* Umschalter Ausgabe/Einnahme/Umbuchung */
 .segmente {
@@ -963,15 +996,6 @@ p.erklaerung { margin-top: 0; }
 
 .mittel { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.warnkarte {
-  background: var(--warnung-leicht);
-  color: var(--warnung);
-  border-radius: var(--radius);
-  padding: 14px 18px;
-  margin-bottom: 18px;
-}
-.warnkarte p { margin: 4px 0 0; color: var(--text); }
-
 .meter {
   height: 8px;
   border-radius: var(--radius-mini);
@@ -986,8 +1010,7 @@ p.erklaerung { margin-top: 0; }
 
 .hinweiskarten { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 16px; }
 .hinweiskarte { border-left: 4px solid var(--akzent); }
-/* D117: eingeklappter Rahmen mit Akzentstreifen; die Karten darin ohne eigenen Kasten */
-.hinweise-klapp { border-left: 4px solid var(--akzent); }
+/* D117: eingeklappt; die Karten darin ohne eigenen Kasten */
 .hinweise-klapp .klapp-text { font-weight: 600; }
 .hinweise-klapp .hinweiskarte { background: none; border: 0; box-shadow: none; border-radius: 0; margin: 0; padding: 8px 0; }
 .hinweise-klapp .hinweiskarten { gap: 0 24px; }
@@ -1135,21 +1158,16 @@ details[open] > .zl-zeile > .zl-name::before { transform: rotate(90deg); }
   font-size: .9rem;
 }
 
-/* Kompakte Kennzahlen-Leiste oben */
-.kz-leiste {
-  display: grid;
-  /* D116: heute · Monatsende · Jahresende nebeneinander (D115: ohne Einnahmen/Ausgaben) */
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 10px 16px;
-}
+/* D288: Gesamtstand groß, daneben Prognosen und tiefster Stand; am Handy darunter zu zweit */
+.kz-kasten { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 40px; padding: 16px 18px; }
+.kz-kasten .kz-gross { margin-right: auto; }
+.kz-kasten .kz:not(.kz-gross) { align-self: flex-start; }
 .kz-wert { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; }
-
-@media (max-width: 480px) {
-  /* Handy: „Alle Konten heute“ groß über die ganze Breite, darunter die beiden Prognosen */
-  .kz-leiste { grid-template-columns: 1fr 1fr; }
-  .kz-leiste > .kz:first-child { grid-column: 1 / -1; }
-  .kz-leiste > .kz:first-child .kz-wert { font-size: 1.3rem; }
-  .kz-wert { font-size: 1.05rem; }
+.kz-gross .kz-wert { font-size: 2.5rem; line-height: 1.15; letter-spacing: -.02em; }
+@media (max-width: 767px) {
+  .kz-kasten { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; padding: 14px; }
+  .kz-kasten .kz-gross { grid-column: 1 / -1; }
+  .kz-gross .kz-wert { font-size: 2.2rem; }
 }
 
 /* Zahl fälliger Termine am Kontoknopf */
@@ -1235,6 +1253,7 @@ details[open] > .zl-zeile > .zl-name::before { transform: rotate(90deg); }
   border-radius: var(--radius-klein); border: 1px solid var(--rand); background: var(--flaeche); color: var(--text-2);
   font: inherit; font-size: .85rem; cursor: pointer;
 }
+.sync-knopf[hidden] { display: none; } /* D289: ohne Drive-Verbindung kein leerer Knopf */
 .sync-knopf:hover { background: var(--flaeche-2); }
 .sync-symbol { font-size: 1.05rem; line-height: 1; }
 .sync-text:empty { display: none; }
@@ -1262,7 +1281,7 @@ details[open] > .zl-zeile > .zl-name::before { transform: rotate(90deg); }
 .gefahrenzone h2 { color: var(--ausgabe); }
 
 /* App-Sperre (D67): Inhalt verbergen, solange gesperrt */
-body.gesperrt .kopf, body.gesperrt main, body.gesperrt .fab, body.gesperrt #neue-buchung { visibility: hidden; }
+body.gesperrt .kopf, body.gesperrt main { visibility: hidden; }
 .sperre-dialog { border: 0; padding: 0; background: transparent; max-width: 340px; width: calc(100% - 32px); }
 .sperre-dialog::backdrop { background: var(--bg); }
 .sperre-form {
@@ -1532,7 +1551,7 @@ body:not(.umbuchungen-sichtbar) .ub-ausblendbar { display: none; }
 #druckbereich { display: none; }
 @media print {
   body > *:not(#druckbereich) { display: none !important; }
-  body { background: #fff !important; color: #000 !important; }
+  body { background: #fff !important; color: #000 !important; padding-left: 0 !important; }
   #druckbereich { display: block; font: 10pt/1.35 system-ui, sans-serif; color: #000; }
   #druckbereich h1 { font-size: 15pt; margin: 0 0 2pt; }
   #druckbereich h2 { font-size: 12pt; margin: 14pt 0 4pt; }
@@ -1772,9 +1791,6 @@ body:not(.umbuchungen-sichtbar) .ub-ausblendbar { display: none; }
 @media (max-width: 767px) {
   .bereich-kopf .knopf { padding: 6px 10px; }
 }
-
-/* D164: Übersicht – Überschrift im Kennzahlen-Kasten (die Lücke danach entfällt seit D256) */
-.kz-kasten .kz-titel { font-size: 1.15rem; margin: 0 0 10px; }
 
 /* D165: Monatsnotiz */
 .notiz-knopf { font-size: .95rem; color: var(--text-2); }
@@ -2101,3 +2117,43 @@ li.wisch-aktiv.wisch-bereit::before { opacity: 1; }
   #druckbereich.druck-dashboard .db-tabelle :is(th, td):not(:first-child) { text-align: right; }
   .druck-dashboard .db-karte * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* D288: „Zu erledigen“ – alle Hinweise als Zeilen in einer Karte */
+.klapp-unter { display: block; font-weight: 400; font-size: .85rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
+.todo > .klapp-inhalt > .hinweise-klapp { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--rand); border-radius: 0; background: none; box-shadow: none; }
+.todo .hinweise-klapp > .klapp-kopf { min-height: 52px; align-items: center; padding: 6px 0; font-size: .95rem; }
+.todo .hinweise-klapp .klapp-titel { align-items: center; }
+.todo .hinweise-klapp .klapp-text { font-weight: 500; }
+.todo .hinweise-klapp.warnung .klapp-text { color: var(--warnung); font-weight: 600; }
+.todo .hinweise-klapp[open] > .klapp-inhalt { margin: 0 0 10px 1.5em; }
+.todo .hinweiskarten { grid-template-columns: 1fr; }
+.todo .hinweiskarte + .hinweiskarte { border-top: 1px solid var(--rand); }
+.todo-text { margin: 0; font-size: .9rem; }
+.todo > .klapp-inhalt { margin-bottom: -8px; }
+
+.todo .klapp-wert-text.warn-text { color: var(--warnung); }
+
+/* D288: Übersicht „Alle Konten“ – am PC zwei Spalten, am Handy eine Reihenfolge über beide Spalten hinweg */
+.ue-raster { display: flex; flex-direction: column; }
+.ue-raster > .ue-spalte { display: contents; }
+.ue-raster .todo { order: 1; }
+.ue-raster .ue-wahl { order: 2; min-width: 0; }
+.ue-raster .konten-aufstellung { order: 3; }
+.ue-raster .erwartet-gesamt { order: 4; }
+.ue-raster .gesamt-verlauf { order: 5; }
+.ue-raster .zukunft { order: 6; }
+@media (min-width: 1024px) {
+  .ue-raster { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 12px; align-items: start; }
+  .ue-raster > .ue-spalte { display: block; min-width: 0; }
+  .ue-raster .ue-wahl { order: 0; grid-column: 1 / -1; }
+  .ue-raster > .ue-spalte { order: 1; }
+}
+.erwartet-gesamt ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.erwartet-gesamt li + li { border-top: 1px solid var(--rand); }
+.erwartet-gesamt li > button, .erwartet-gesamt .eg-budget { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 9px 4px; }
+.erwartet-gesamt li[hidden] { display: none; }
+.erwartet-gesamt li > button { border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.erwartet-gesamt li > button:hover { background: var(--flaeche-2); }
+.erwartet-gesamt .marke { margin: 0; flex: none; }
+.eg-datum { flex: none; min-width: 3.2em; font-variant-numeric: tabular-nums; }
+.eg-titel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

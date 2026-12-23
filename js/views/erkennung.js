@@ -38,7 +38,8 @@ export function erkanntBereich(vorschlaege, daten) {
   const namen = vorschlaege.map((v) => v.partner).join(', ');
   return klappBereich({
     klasse: 'hinweise-klapp',
-    titel: `${vorschlaege.length === 1 ? 'Wiederkehrende Zahlung erkannt' : `${vorschlaege.length} wiederkehrende Zahlungen erkannt`} · ${namen}`,
+    titel: `${vorschlaege.length === 1 ? 'Wiederkehrende Zahlung erkannt' : `${vorschlaege.length} wiederkehrende Zahlungen erkannt`}`,
+    unter: namen,
     offen: erkanntOffen,
     beiWechsel: (o) => { erkanntOffen = o; },
   }, h('div', { class: 'hinweiskarten' }, vorschlaege.map((v) => {
@@ -103,7 +104,8 @@ export function preisBereich(vorschlaege, daten) {
   const titelVon = (w) => annahmeTitel(w, daten.kategorien ?? []);
   return klappBereich({
     klasse: 'hinweise-klapp',
-    titel: `${vorschlaege.length === 1 ? 'Preisänderung erkannt' : `${vorschlaege.length} Preisänderungen erkannt`} · ${vorschlaege.map((v) => titelVon(v.w)).join(', ')}`,
+    titel: `${vorschlaege.length === 1 ? 'Preisänderung erkannt' : `${vorschlaege.length} Preisänderungen erkannt`}`,
+    unter: vorschlaege.map((v) => titelVon(v.w)).join(', '),
     offen: preisOffen,
     beiWechsel: (o) => { preisOffen = o; },
   }, h('div', { class: 'hinweiskarten' }, vorschlaege.map((v) => {
@@ -146,7 +148,8 @@ export function abschlussBereich(monat, punkte, aktionen = {}) {
   };
   return klappBereich({
     klasse: 'hinweise-klapp',
-    titel: `Monatsabschluss ${name} · ${fertig} von ${punkte.length} erledigt`,
+    titel: `Monatsabschluss ${name}`,
+    unter: `${fertig} von ${punkte.length} erledigt`,
     offen: abschlussOffen,
     beiWechsel: (o) => { abschlussOffen = o; },
   }, h('section', { class: 'bereich hinweiskarte', 'aria-label': `Monatsabschluss ${name}` },
@@ -187,7 +190,8 @@ export function jahreswechselBereich(neuesJahr, punkte) {
     : h('span', { class: 'abschluss-haken', 'aria-hidden': 'true' }, p.ok ? '✓' : '○'));
   return klappBereich({
     klasse: 'hinweise-klapp',
-    titel: `Jahreswechsel ${neuesJahr} · ${fertig} von ${punkte.length} erledigt`,
+    titel: `Jahreswechsel ${neuesJahr}`,
+    unter: `${fertig} von ${punkte.length} erledigt`,
     offen: jahreswechselOffen,
     beiWechsel: (o) => { jahreswechselOffen = o; },
   }, h('section', { class: 'bereich hinweiskarte', 'aria-label': `Jahreswechsel ${neuesJahr}` },

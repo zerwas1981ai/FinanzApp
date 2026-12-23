@@ -21,7 +21,8 @@ import { vorgemerkteVonKonto, alsGebuchtMarkieren, zusammenfassen } from '../buc
 import { sortiereKonten } from '../konten.js';
 import { verlaufGrafik } from './verlauf-grafik.js'; // D251
 import { faelligListe, budgetHinweise, zeitleiste, nurWirksam, mindestsaldoWarnungen, LETZTER_MONAT, prognoseJahresende, offeneTermine, terminWirkung, annahmeTitel, kopfWerte, gesamtVerlauf } from '../prognose.js';
-import { umbuchungKnopf, kennzahlenBereich, erwartetBereich, hinweisBereich, buchungsVorgaben } from './kennzahlen.js';
+import { umbuchungKnopf, kennzahlenBereich, erwartetBereich, erwartetGesamtBereich, hinweisBereich, buchungsVorgaben, todoBereich, warnZeilen } from './kennzahlen.js';
+import { kontostandVerlauf } from '../dashboard.js';
 import { zeitleisteBereich, postenListe } from './zeitleiste.js';
 import { oeffnePostenDialog } from './posten-dialog.js';
 import { erkanntBereich, jahreswechselBereich, abgelehnteVorschlaege, hochMarke, preisBereich, abgelehntePreise, abschlussBereich, erledigteAbschluesse } from './erkennung.js';
@@ -89,9 +90,10 @@ export async function zeigeUebersicht(container) {
   for (const t of faelligListe(daten, heute)) {
     faelligJeKonto.set(t.wiederkehrend.kontoId, (faelligJeKonto.get(t.wiederkehrend.kontoId) ?? 0) + 1);
   }
-  const oben = [
-    h('h1', { class: 'seitentitel unsichtbar' }, 'Übersicht'), // D164: sichtbar steht „Übersicht“ im Kasten
-    kennzahlenBereich(prognose, alleDaten, heute, warnungen, prognoseJahresende(zl, heute)),
+  const titel = h('h1', { class: 'seitentitel unsichtbar' }, 'Übersicht'); // sichtbar im Menü bzw. in der Kopfzeile (D289)
+  const kennzahlen = kennzahlenBereich(prognose, heute, prognoseJahresende(zl, heute), kontostandVerlauf(zl, heute).tiefster);
+  // D288: alle Hinweise zusammen in der Karte „Zu erledigen“
+  const zuErledigen = [
     hinweisBereich(hinweise, daten),
     kuendigungsBereich(kuendigungsHinweise(alleDaten.vertraege, heute), alleDaten), // D148
     // D182: erkannte wiederkehrende Zahlungen
@@ -113,7 +115,6 @@ export async function zeigeUebersicht(container) {
       const stand = jahreswechselStand(alleDaten.einstellungen, jahr);
       return stand.erledigt ? null : jahreswechselBereich(jahr, jahreswechselPruefung(alleDaten, jahr, heute, stand.haken));
     })(),
-    // D256: die bewusst gelassene Lücke vor den Konten (D164) entfällt
   ];
 
   // D266: bei jedem neuen Einstieg „Alle Konten“ (erster Umschalter); die Wahl gilt, solange man in der Übersicht bleibt
@@ -123,24 +124,29 @@ export async function zeigeUebersicht(container) {
   // "Alle Konten": Gesamtstand und Zeitleiste über alle aktiven Konten
   if (gemerkt === ALLE) {
     wischWechsel = null; // D200
-    container.replaceChildren(...[
-      ...oben,
-      kontoAuswahl(aktive, null, faelligJeKonto, waehle),
-      kontenAufstellung(aktive, zl, heute, waehle),
-      // D253: Verlauf aller Konten zusammen im laufenden Monat
-      (() => {
-        const monat = heute.slice(0, 7);
-        const verlauf = gesamtVerlauf(aktive.map((k) => kopfWerte(
-          { konto: k, buchungen, kd: zl.start.jeKonto.get(k.id), zlKonto: zl.jeKonto.get(k.id) }, monat, heute).verlauf));
-        const grafik = verlaufGrafik(verlauf, null, { beschreibung: 'Verlauf aller Konten zusammen im Monat' });
-        if (!grafik) return null;
-        const d = h('details', { class: 'bereich kopf-verlauf gesamt-verlauf', open: ansicht.verlaufOffen },
-          h('summary', { class: 'kopf-verlauf-schalter klein' }, `Verlauf im Monat – alle Konten (${monatLang(monat)})`), grafik);
-        d.addEventListener('toggle', () => { ansicht.verlaufOffen = d.open; });
-        return d;
-      })(),
-      zeitleisteBereich(zl.gesamt, ALLE, aendern),
-    ].filter(Boolean));
+    // D253: Verlauf aller Konten zusammen im laufenden Monat
+    const verlaufBereich = () => {
+      const monat = heute.slice(0, 7);
+      const verlauf = gesamtVerlauf(aktive.map((k) => kopfWerte(
+        { konto: k, buchungen, kd: zl.start.jeKonto.get(k.id), zlKonto: zl.jeKonto.get(k.id) }, monat, heute).verlauf));
+      const grafik = verlaufGrafik(verlauf, null, { beschreibung: 'Verlauf aller Konten zusammen im Monat' });
+      if (!grafik) return null;
+      const d = h('details', { class: 'bereich kopf-verlauf gesamt-verlauf', open: ansicht.verlaufOffen },
+        h('summary', { class: 'kopf-verlauf-schalter klein' }, `Verlauf im Monat – alle Konten (${monatLang(monat)})`), grafik);
+      d.addEventListener('toggle', () => { ansicht.verlaufOffen = d.open; });
+      return d;
+    };
+    // D288: am PC zwei Spalten, am Handy untereinander (Reihenfolge per CSS: Zu erledigen, Konten, Noch erwartet, Zukunft)
+    container.replaceChildren(titel, kennzahlen,
+      h('div', { class: 'ue-raster' },
+        h('div', { class: 'ue-wahl' }, kontoAuswahl(aktive, null, faelligJeKonto, waehle)),
+        h('div', { class: 'ue-spalte' },
+          kontenAufstellung(aktive, zl, heute, waehle),
+          verlaufBereich(),
+          zeitleisteBereich(zl.gesamt, ALLE, aendern)),
+        h('div', { class: 'ue-spalte' },
+          todoBereich(warnZeilen(warnungen, prognose), zuErledigen, 'alle'),
+          erwartetGesamtBereich(prognose, alleDaten))));
     return;
   }
   const konto = aktive.find((k) => k.id === gemerkt) ?? aktive[0];
@@ -168,7 +174,6 @@ export async function zeigeUebersicht(container) {
 
   // filter(Boolean): leere Bereiche (null/false) weglassen – sonst stünde "null" als Text da
   // D256: Monatsleiste (Blättern, Monatsnotiz, „Heute“) direkt unter dem Übersicht-Kasten ganz oben
-  const [titel, kennzahlen, ...restOben] = oben;
   container.replaceChildren(...[
     titel,
     kennzahlen,
@@ -183,7 +188,7 @@ export async function zeigeUebersicht(container) {
         neu();
       }),
     }),
-    ...restOben,
+    todoBereich(warnZeilen(warnungen, prognose), zuErledigen, 'konto'), // D288
     kontoAuswahl(aktive, konto, faelligJeKonto, waehle),
     // D246: Prognose Monatsende und niedrigster Stand für den gewählten Monat
     kontoKopf(konto, buchungen, abstimmungen,

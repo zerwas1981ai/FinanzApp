@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D287 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v180
+**Stand:** D289 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v181
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -29,7 +29,9 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Eigener Hinweis „Zählerstände ablesen“ (D233 → D238) und Archiv-Erinnerung (D185 → D239)
 
 **Aufbau der Oberfläche:**
-- Seitenüberschriften gibt es nicht mehr sichtbar; in der Übersicht steht „Übersicht“ im Kennzahlen-Kasten (D160, D164)
+- Menü: am PC (ab 1024 px) links an der Seite, am Handy unten mit „+“ in der Mitte, Stammdaten oben rechts; kein schwebender Plus-Knopf mehr (D289)
+- Seitenüberschriften gibt es nicht im Inhalt (D160); am Handy steht der Name des Tabs in der Kopfzeile (D289, ersetzt D164)
+- Übersicht: Gesamtstand groß mit tiefstem Stand der nächsten 12 Monate, alle Hinweise in „Zu erledigen“, am PC zwei Spalten (D288)
 - Haupt-Tab **Auswertungen** (bis D240 „Alle Buchungen“, intern weiter `buchungen`): Dashboard · Liste · Analyse · Rückblick · Belege (D179, D191, D240, D287); Analyse mit „Drucken / PDF“ (D237); Rückblick wieder wie D156, jetzt als Umschalter statt Dialog (D240), mit 6 Monate · Jahr (D241, „Monat“ mit D244 ausgebaut) und Spalten untereinander (D241), Ø der 6 Vormonate mit Pfeil und Buchungen per Antippen (D242), diese drucken oder als CSV (D243)
 - Auswertungen: Umschalter ganz oben, Filter eingeklappt hinter einem Knopf und nur bei Liste und Analyse; Dashboard mit eigenem Monat und Konto (D287)
 - Projekte: Umschalter Finanzierung · Projekte · Relevante Ausgaben · Auslagen (D153, D161, D191, D214, D265)
@@ -3500,3 +3502,25 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - Der Umschalter steht ganz oben. Der Filter ist eingeklappt hinter „Filter (Anzahl)“; daneben steht, was gerade gilt,
   und „Zurücksetzen“. Bei Dashboard, Rückblick und Belegen ist er ausgeblendet, die Hinweise dazu entfallen.
 - „Ansehen“ eines Archivjahres öffnet weiter die Liste. „Drucken / PDF“ gibt es fürs Dashboard am PC.
+
+## D288 – Übersicht aufgeräumt: großer Gesamtstand, „Zu erledigen“, zwei Spalten am PC
+*Wunsch des Nutzers, 23.12.2026 (Schritt 2 des Layout-Vorschlags; ändert D117 und D164)*
+- Oben steht „Alle Konten heute“ groß, daneben Prognose Monatsende, Jahresende (im Dezember weggelassen, weil gleich)
+  und neu der tiefste Stand der nächsten 12 Monate (wie im Dashboard: heute und Monatsenden, `kontostandVerlauf`).
+- Mindestsaldo-Warnungen, Budgethinweise, Kündigungsfristen, erkannte Zahlungen, Preisänderungen, Monatsabschluss und
+  Jahreswechsel stehen als aufklappbare Zeilen in **einer** Karte „Zu erledigen“ mit Anzahl. In „Alle Konten“ ist sie
+  offen, beim einzelnen Konto zugeklappt (⚠ zeigt, dass eine Warnung dabei ist). Inhalt und Knöpfe der Hinweise sind unverändert.
+- „Alle Konten“ zeigt neu „Noch erwartet im …“ über alle Konten: offene Termine nach Datum ohne Umbuchungen (die heben
+  sich auf) und der freie Rest der Budgets. Antippen öffnet denselben Dialog wie beim Konto (Buchen, Verschieben …).
+- PC ab 1024 px: zwei Spalten (Konten, Verlauf, Zukunft | Zu erledigen, Noch erwartet). Handy: Zu erledigen, Konten,
+  Noch erwartet, Verlauf, Zukunft. Die Ansicht eines einzelnen Kontos bleibt einspaltig, die Monatsleiste oben (D256).
+
+## D289 – Menü links am PC, Plus in der Handy-Leiste
+*Wunsch des Nutzers, 23.12.2026 (Schritt 3 des Layout-Vorschlags)*
+- PC ab 1024 px Fensterbreite: Menü fest links mit „Neue Buchung“, den fünf Tabs, Suchen, Hell/Dunkel und dem
+  Drive-Abgleich. Der Inhalt darf bis 1200 px breit werden (vorher 980). Fixierte Leisten stehen dort ganz oben (`--kopf-hoehe` 0).
+- Schmalere Fenster (768–1023 px): Menü weiter oben, „+“ daneben.
+- Handy: unten Übersicht, Auswertungen, **+**, Projekte, Annahmen. Stammdaten öffnet das Regler-Symbol oben rechts.
+  Oben steht der Name des Tabs statt des App-Namens.
+- Der schwebende Plus-Knopf entfällt; er hat Beträge in den Listen verdeckt.
+- Ohne Drive-Verbindung ist der Wolken-Knopf ausgeblendet (war so gedacht, wurde aber leer angezeigt).

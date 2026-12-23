@@ -34,11 +34,12 @@ async function zeigeTab({ nachOben = true } = {}) {
   // D266: neuer Einstieg in einen Tab → erster Umschalter (nicht beim Neuzeichnen nach dem Speichern)
   if (name !== letzterTab) neuerEinstieg();
   letzterTab = name;
-  document.querySelectorAll('.nav a').forEach((a) => {
+  document.querySelectorAll('.kopf [data-tab]').forEach((a) => {
     if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   document.title = `${TABS[name].titel} – Finanzen`;
+  document.querySelector('.kopf-titel').textContent = TABS[name].titel; // D289: am Handy statt des App-Namens
   try {
     await TABS[name].zeige(inhalt);
   } catch (err) {
@@ -82,12 +83,15 @@ beschrifteThemeKnopf();
 
 /* ---------- Start ---------- */
 
-/** D193: Höhe der Kopfzeile als CSS-Variable – darunter bleiben Untertabs und Tabellenköpfe fixiert */
+/** D193: Höhe der Kopfzeile als CSS-Variable – darunter bleiben Untertabs und Tabellenköpfe fixiert.
+ *  D289: Am PC steht das Menü links, dann bleiben sie ganz oben stehen (0 px). */
 function merkeKopfHoehe() {
   const kopf = document.querySelector('.kopf');
   if (!kopf) return;
-  const setze = () => document.documentElement.style.setProperty('--kopf-hoehe', `${Math.round(kopf.getBoundingClientRect().height)}px`);
+  const seitlich = window.matchMedia('(min-width: 1024px)');
+  const setze = () => document.documentElement.style.setProperty('--kopf-hoehe', seitlich.matches ? '0px' : `${Math.round(kopf.getBoundingClientRect().height)}px`);
   setze();
+  seitlich.addEventListener('change', setze);
   if ('ResizeObserver' in window) new ResizeObserver(setze).observe(kopf);
 }
 

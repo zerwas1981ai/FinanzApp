@@ -69,7 +69,8 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
      Konten, D116) ( Einnahmen/Ausgaben des Monats entfallen, D115), Warnung bei Unterschreiten des
      Mindestsaldos (mit erstem betroffenen Monat; im laufenden Monat nach dem
      niedrigsten erwarteten Tagesstand mit Einnahmen in zeitlicher Reihenfolge, Budgetrest je Tag anteilig, D247), max. 2 Budget-Hinweise
-     (eingeklappt in einer Zeile, D117).
+     (eingeklappt in einer Zeile, D117). Alle Warnungen und Hinweise stehen in der Karte
+     „Zu erledigen“ (D288); „Alle Konten“ zeigt dazu „Noch erwartet“ über alle Konten.
      Keine Kategorie-Kacheln (Budgetauslastung steht je Konto unter „Noch
      erwartet“, siehe DECISIONS.md D78)
    - „Alle Konten“: Aufstellung je Konto (heute, Monats-, Jahresende) mit Summe (D118)

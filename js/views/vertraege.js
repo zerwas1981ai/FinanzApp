@@ -419,13 +419,12 @@ let erinnerungOffen = false; // eingeklappt, solange nicht aufgeklappt (wie die 
 export function kuendigungsBereich(hinweise, daten) {
   if (!hinweise.length) return null;
   const namen = hinweise.map((x) => x.vertrag.name).join(', ');
-  const titel = hinweise.length === 1
-    ? `Kündigungsfrist · ${namen} bis ${formatDatum(hinweise[0].stand.kuendigenBis)}`
-    : `${hinweise.length} Kündigungsfristen · ${namen}`;
+  const einer = hinweise.length === 1;
   const heute = heuteIso();
   return klappBereich({
     klasse: 'hinweise-klapp kuendigung-klapp',
-    titel,
+    titel: einer ? 'Kündigungsfrist' : `${hinweise.length} Kündigungsfristen`,
+    unter: einer ? `${namen} bis ${formatDatum(hinweise[0].stand.kuendigenBis)}` : namen,
     offen: erinnerungOffen,
     beiWechsel: (o) => { erinnerungOffen = o; },
   }, h('div', { class: 'hinweiskarten' }, hinweise.map(({ vertrag: v, stand }) => {

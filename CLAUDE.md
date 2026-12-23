@@ -8,7 +8,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 
 ## Aktueller Stand
 - Alle Grundfunktionen sind fertig und online (GitHub Pages); seitdem Verbesserungsrunden auf Wunsch.
-- Letzte Entscheidung: D287, Cache-Version in sw.js: finanzapp-v180, Datenmodell-Version 36.
+- Letzte Entscheidung: D289, Cache-Version in sw.js: finanzapp-v181, Datenmodell-Version 36.
 - Hausfinanzierung (D265) in 6 Schritten: Schritt 1 (Annuitätendarlehen), 2 (Bauspardarlehen, Klammer „Haus“, D269) und 3+4 (Bausparvertrag Ansparphase, Zwischenfinanzierung, D270) fertig, dazu vorzeitige Ablösung des Bauspardarlehens (D271); jeden weiteren Schritt vorher mit dem Nutzer besprechen.
 - Tests mit `npm test`, alle grün. `tests/wegweiser.test.js` prüft, ob diese Zeile, der Wegweiser in DECISIONS.md und sw.js zum Code passen.
 - Noch nicht am echten Handy geprüft: Monatswechsel per Wischen (D200), Zurück-Taste schließt Dialoge (D176), Tempo mit vielen Daten;
@@ -67,7 +67,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 - **Login**: `login.js` Passwort-Regeln · `sperre.js` Passwort/Passkey · `views/sperre-ui.js` Anmeldebildschirm
 - **Drive** (`js/sync/`): `abgleich.js` Abgleich mit Konfliktabfrage, Backups, Archiv · `drive.js` Drive-Zugriff · `zusammenfuehren.js` zwei Stände zusammenführen
 - **Ansichten** (`js/views/`):
-  - Übersicht: `uebersicht.js` (Konten, Monatsansicht) · `kennzahlen.js` (Kasten oben, „Noch erwartet“) · `erkennung.js` (Hinweise oben) ·
+  - Übersicht: `uebersicht.js` (Konten, Monatsansicht) · `kennzahlen.js` (Gesamtstand, „Zu erledigen“, „Noch erwartet“, D288) · `erkennung.js` (Hinweise oben) ·
     `zeitleiste.js` · `posten-dialog.js` (Zukunftsposten ändern) · `verlauf-grafik.js` (Kontokopf) · `monatsnotiz.js`
   - Auswertungen: `alle-buchungen.js` (Umschalter, Liste) · `dashboard.js` (D287) · `auswertung-zustand.js` · `auswertung-filter.js` · `auswertung-analyse.js` · `rueckblick.js` ·
     `auswahl-aendern.js` (mehrere ändern) · `belege.js` (Belege an Buchungen und Übersicht)
