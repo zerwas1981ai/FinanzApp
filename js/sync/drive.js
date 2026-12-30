@@ -25,16 +25,18 @@ let tokenClientId = null;
 
 /* ---------- Anmeldung ---------- */
 
+let gsiLaedt = null;
 function ladeGsi() {
   if (window.google?.accounts?.oauth2) return Promise.resolve();
-  return new Promise((resolve, reject) => {
+  gsiLaedt ??= new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = GSI_URL;
     s.async = true;
     s.onload = () => resolve();
     s.onerror = () => reject(new Error('Die Google-Anmeldung konnte nicht geladen werden. Besteht eine Internetverbindung?'));
     document.head.append(s);
-  });
+  }).finally(() => { gsiLaedt = null; });
+  return gsiLaedt;
 }
 
 export const istAngemeldet = () => Boolean(token && token.ablauf > Date.now() + 60000);
@@ -77,9 +79,9 @@ async function anmeldenIntern(clientId, { stumm = false } = {}) {
       token = { wert: antwort.access_token, ablauf: Date.now() + Number(antwort.expires_in ?? 3600) * 1000 };
       resolve();
     };
-    tokenClient.error_callback = (fehler) => reject(new Error(fehler?.type === 'popup_closed'
+    tokenClient.error_callback = (fehler) => reject(Object.assign(new Error(fehler?.type === 'popup_closed'
       ? 'Die Anmeldung wurde abgebrochen.'
-      : 'Das Google-Anmeldefenster wurde blockiert oder geschlossen.'));
+      : 'Das Google-Anmeldefenster wurde blockiert oder geschlossen.'), { blockiert: fehler?.type === 'popup_failed_to_open' }));
     tokenClient.requestAccessToken({ prompt: stumm ? '' : undefined });
   });
 }

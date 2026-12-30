@@ -94,7 +94,7 @@ let nochmal = false;
 export async function gleicheAb() {
   if (!istEingerichtet()) return setzeStatus('aus', 'Drive nicht eingerichtet');
   // Nicht hinter dem Anmeldebildschirm abgleichen (D83): Rückfragen würden sonst Buchungsdaten zeigen.
-  // Nach dem Anmelden holt das Ereignis "entsperrt" den Abgleich nach.
+  // Nach dem Anmelden holt verbindeNachAnmeldung() den Abgleich nach.
   if (typeof document !== 'undefined' && document.body.classList.contains('gesperrt')) return null;
   if (!navigator.onLine) return setzeStatus('offline', 'Offline – Änderungen werden später abgeglichen');
   if (!drive.istAngemeldet()) return setzeStatus('anmelden', 'Zum Abgleichen bei Google anmelden');
@@ -486,13 +486,36 @@ async function erneuereBeimAntippen() {
   }
 }
 
+let automatikAn = false; // erst danach sind die Rückfragen (setzeFragen) eingehängt
+
+/**
+ * Direkt nach dem App-Login gleich bei Google anmelden (D290). Der Klick bzw. die Eingabetaste
+ * beim Login zählt noch als Antippen, deshalb darf sich das Google-Fenster öffnen. Fehlt das
+ * Antippen (z. B. Passkey ohne Klick), meldet erneuereBeimAntippen() beim nächsten Antippen an.
+ */
+export async function verbindeNachAnmeldung() {
+  if (!istEingerichtet()) return;
+  if (navigator.onLine && drive.restMinuten() <= 10 && navigator.userActivation?.isActive !== false) {
+    try {
+      await drive.anmelden(clientId(), { stumm: true });
+    } catch (err) {
+      // Blockiert: beim nächsten Antippen erneut. Abgebrochen: nicht gleich wieder aufpoppen.
+      if (!err.blockiert) erneuernAus = true;
+    }
+  }
+  // Beim App-Start gleicht starteAutomatik() ab, falls es noch nicht gelaufen ist
+  if (automatikAn) await gleicheAb();
+}
+
 export function starteAutomatik() {
+  automatikAn = true;
   status.letzter = geraet.lies('drive-letzter-abgleich');
   if (!istEingerichtet()) setzeStatus('aus', 'Drive nicht eingerichtet');
   else {
     setzeStatus('anmelden', 'Zum Abgleichen bei Google anmelden');
     drive.vorladen();
     zaehleOffene();
+    if (drive.istAngemeldet()) gleicheAb(); // schon beim App-Login verbunden (D290)
   }
 
   // Jede Änderung an den Nutzdaten (db.speichere/db.loesche) → zählen und kurz danach abgleichen
@@ -504,7 +527,6 @@ export function starteAutomatik() {
     timer = setTimeout(() => gleicheAb(), VERZOEGERUNG);
   });
   window.addEventListener('online', () => gleicheAb());
-  window.addEventListener('entsperrt', () => gleicheAb());
   window.addEventListener('offline', () => istEingerichtet() && setzeStatus('offline', 'Offline – Änderungen werden später abgeglichen'));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;

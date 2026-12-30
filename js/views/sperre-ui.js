@@ -6,7 +6,7 @@ import { dialog, toast, eingabe, auswahl, geraet } from '../ui.js';
 import * as sperre from '../sperre.js';
 import { pruefePasswort, loginAusStand, MIN_LAENGE } from '../login.js';
 import * as drive from '../sync/drive.js';
-import { clientId, setzeClientId } from '../sync/abgleich.js';
+import { clientId, setzeClientId, istEingerichtet as driveEingerichtet, verbindeNachAnmeldung } from '../sync/abgleich.js';
 
 let offen = null; // Promise, solange der Anmeldebildschirm zu sehen ist
 let imHintergrundSeit = null;
@@ -39,10 +39,11 @@ export function sperren() {
     // Offene Dialoge schließen (ungespeicherte Eingaben gehen dabei verloren) und Inhalt verbergen
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     document.body.classList.add('gesperrt');
+    if (driveEingerichtet()) drive.vorladen(); // damit das Google-Fenster gleich nach dem Login aufgehen darf
     await new Promise((resolve) => zeigeAnmeldung(resolve));
     document.body.classList.remove('gesperrt');
-    // Abgleich, der während der Sperre ausgesetzt war, jetzt nachholen
-    window.dispatchEvent(new Event('entsperrt'));
+    // Bei Google anmelden (D290) und den während der Sperre ausgesetzten Abgleich nachholen
+    verbindeNachAnmeldung();
   })().finally(() => { offen = null; });
   return offen;
 }

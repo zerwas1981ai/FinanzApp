@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D289 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v181
+**Stand:** D290 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v182
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -39,7 +39,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Die Untertabs (Projekte, Annahmen, Stammdaten) bleiben beim Scrollen oben fixiert (D193)
 - Bei jedem neuen Einstieg in einen Tab ist der erste Umschalter offen (Übersicht: „Alle Konten“, Auswertungen: Dashboard, D287); die Wahl gilt nur, solange man im Tab bleibt (D266)
 - Stammdaten: Umschalter Konten · Kategorien · Empfänger · Daten & Sicherheit · Papierkorb · Einstellungen (D180, D205, D236)
-- Übersicht: Monat per Wischen wechseln (D200); Wolke oben zeigt den letzten Drive-Abgleich (D202)
+- Übersicht: Monat per Wischen wechseln (D200); Wolke oben zeigt den letzten Drive-Abgleich (D202); Google-Anmeldung direkt nach dem App-Login (D290)
 - Buchungen wischen: rechts = Papierkorb, links = Kopie (D211, am Handy bestätigt); Sicherungsdatei wahlweise mit Passwort (D212)
 - Auslagen mit Rückzahlung (D214); automatisches Aufrunden auf volle Euro aufs Sparkonto (D215); PayPal-Ausgaben automatisch vom Girokonto ausgleichen (D216)
 - Verträge: Laufzeit als Mindestlaufzeit oder Enddatum, Vertrag aus wiederkehrender Buchung anlegen (D219–D226); gekoppelte wiederkehrende Umbuchung (D227)
@@ -3524,3 +3524,12 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   Oben steht der Name des Tabs statt des App-Namens.
 - Der schwebende Plus-Knopf entfällt; er hat Beträge in den Listen verdeckt.
 - Ohne Drive-Verbindung ist der Wolken-Knopf ausgeblendet (war so gedacht, wurde aber leer angezeigt).
+
+## D290 – Nach dem App-Login gleich mit Drive verbinden
+*Wunsch des Nutzers, 30.12.2026 (ergänzt D70)*
+- Direkt nach dem Login meldet sich die App bei Google an und gleicht ab (`verbindeNachAnmeldung`). Der Klick auf
+  „Anmelden“ bzw. die Eingabetaste gilt dem Browser noch als Antippen, deshalb darf das Google-Fenster kurz aufgehen.
+- Die Google-Bibliothek wird dafür schon während des Anmeldebildschirms geladen.
+- Zählt das Antippen nicht mehr (Passkey startet von selbst oder dauert zu lange), bleibt es bei D70: Anmeldung beim
+  nächsten Antippen. Ist die Google-Anmeldung noch länger als 10 Minuten gültig, wird nur abgeglichen.
+- Ganz ohne Google-Fenster geht es weiterhin nicht (bräuchte einen Server, siehe D70).
