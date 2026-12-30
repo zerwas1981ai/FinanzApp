@@ -59,7 +59,7 @@ export function anmelden(clientId, optionen = {}) {
   return laufendeAnmeldung;
 }
 
-async function anmeldenIntern(clientId, { stumm = false } = {}) {
+async function anmeldenIntern(clientId, { stumm = false, konto = null } = {}) {
   if (!clientId) throw new Error('Bitte zuerst unter Stammdaten → Google Drive die Client-ID eintragen.');
   await ladeGsi();
   if (!tokenClient || tokenClientId !== clientId) {
@@ -82,7 +82,7 @@ async function anmeldenIntern(clientId, { stumm = false } = {}) {
     tokenClient.error_callback = (fehler) => reject(Object.assign(new Error(fehler?.type === 'popup_closed'
       ? 'Die Anmeldung wurde abgebrochen.'
       : 'Das Google-Anmeldefenster wurde blockiert oder geschlossen.'), { blockiert: fehler?.type === 'popup_failed_to_open' }));
-    tokenClient.requestAccessToken({ prompt: stumm ? '' : undefined });
+    tokenClient.requestAccessToken({ prompt: stumm ? '' : undefined, ...(konto ? { login_hint: konto } : {}) });
   });
 }
 
@@ -116,6 +116,9 @@ async function anfrage(url, optionen = {}) {
 
 const json = async (url, optionen) => (await anfrage(url, optionen)).json();
 const q = (bedingung) => encodeURIComponent(bedingung);
+
+/** E-Mail-Adresse des angemeldeten Google-Kontos (oder null) */
+export const kontoAdresse = async () => (await json(`${API}/about?fields=user(emailAddress)`))?.user?.emailAddress ?? null;
 
 /** Dateien suchen, die die App selbst markiert hat */
 async function suche(art, elternId = null) {

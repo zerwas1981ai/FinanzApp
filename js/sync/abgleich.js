@@ -66,14 +66,33 @@ export const setzeFragen = (f) => { fragen = { ...fragen, ...f }; };
 
 /* ---------- Anmelden / Trennen ---------- */
 
+/** Verbundenes Google-Konto merken (nur auf diesem Gerät, D291); klappt es nicht, geht es ohne weiter */
+async function merkeKonto() {
+  try {
+    const konto = await drive.kontoAdresse();
+    if (konto) geraet.schreib('drive-konto', konto);
+  } catch (err) {
+    console.warn('Google-Konto nicht ermittelt:', err);
+  }
+}
+
+/** Mit dem gemerkten Konto anmelden, damit Google bei mehreren Konten nicht nach der Auswahl fragt (D291) */
+async function anmeldenStumm() {
+  const konto = geraet.lies('drive-konto');
+  await drive.anmelden(clientId(), { stumm: true, konto });
+  if (!konto) merkeKonto();
+}
+
 export async function verbinden() {
-  await drive.anmelden(clientId());
+  await drive.anmelden(clientId()); // ohne gemerktes Konto: hier darf ein anderes gewählt werden
+  await merkeKonto();
   geraet.schreib('drive-aktiv', '1');
   await gleicheAb();
 }
 
 export async function trennen() {
   drive.abmelden();
+  geraet.schreib('drive-konto', '');
   geraet.schreib('drive-aktiv', '0');
   setzeStatus('aus', 'Drive getrennt – die Daten bleiben auf diesem Gerät');
 }
@@ -81,7 +100,7 @@ export async function trennen() {
 /** Für den Knopf oben: angemeldet → abgleichen, sonst anmelden (aus einem Klick heraus) */
 export async function jetzt() {
   if (!istEingerichtet()) return false;
-  if (!drive.istAngemeldet()) await drive.anmelden(clientId(), { stumm: true });
+  if (!drive.istAngemeldet()) await anmeldenStumm();
   await gleicheAb();
   return true;
 }
@@ -222,7 +241,7 @@ export async function allesNeuBeginnen() {
   const mitDrive = istEingerichtet();
   if (mitDrive) {
     if (!navigator.onLine) throw new Error('Bitte mit dem Internet verbinden – die Daten in Google Drive werden ebenfalls gelöscht.');
-    if (!drive.istAngemeldet()) await drive.anmelden(clientId(), { stumm: true });
+    if (!drive.istAngemeldet()) await anmeldenStumm();
   }
   if (laeuft) await laeuft;
   let fertigMeldung;
@@ -453,7 +472,7 @@ export async function belegDatei(beleg) {
   if (!beleg.driveId) throw new Error('Dieser Beleg liegt noch auf einem anderen Gerät und ist noch nicht hochgeladen.');
   if (!drive.istAngemeldet()) {
     if (!istEingerichtet()) throw new Error('Zum Anzeigen bitte unter Stammdaten mit Google Drive verbinden.');
-    await drive.anmelden(clientId(), { stumm: true });
+    await anmeldenStumm();
   }
   const blob = await drive.ladeDatei(beleg.driveId);
   await db.speichere('belegDateien', { id: beleg.id, blob, name: beleg.name, mime: beleg.mime });
@@ -478,7 +497,7 @@ async function erneuereBeimAntippen() {
   if (drive.restMinuten() > 10) return;
   if (document.body.classList.contains('gesperrt')) return; // nicht über dem Sperrbildschirm
   try {
-    await drive.anmelden(clientId(), { stumm: true });
+    await anmeldenStumm();
     await gleicheAb();
   } catch (err) {
     erneuernAus = true;
@@ -497,7 +516,7 @@ export async function verbindeNachAnmeldung() {
   if (!istEingerichtet()) return;
   if (navigator.onLine && drive.restMinuten() <= 10 && navigator.userActivation?.isActive !== false) {
     try {
-      await drive.anmelden(clientId(), { stumm: true });
+      await anmeldenStumm();
     } catch (err) {
       // Blockiert: beim nächsten Antippen erneut. Abgebrochen: nicht gleich wieder aufpoppen.
       if (!err.blockiert) erneuernAus = true;
@@ -545,7 +564,7 @@ export function starteAutomatik() {
 async function vorbereitenFuerArchiv() {
   if (!istEingerichtet()) throw new Error('Das Archiv wird in Google Drive gespeichert. Bitte zuerst unter „Google Drive“ verbinden.');
   if (!navigator.onLine) throw new Error('Bitte mit dem Internet verbinden.');
-  if (!drive.istAngemeldet()) await drive.anmelden(clientId(), { stumm: true });
+  if (!drive.istAngemeldet()) await anmeldenStumm();
   await gleicheAb();
   if (status.zustand !== 'ok') throw new Error(`Bitte zuerst den Abgleich abschließen: ${status.text}`);
   if (laeuft) await laeuft;
@@ -605,7 +624,7 @@ export async function archivInhalt(eintrag, { anmelden = true } = {}) {
   if (!istEingerichtet()) throw new Error('Zum Laden des Archivs bitte unter Stammdaten mit Google Drive verbinden.');
   if (!drive.istAngemeldet()) {
     if (!anmelden) return null;
-    await drive.anmelden(clientId(), { stumm: true });
+    await anmeldenStumm();
   }
   const inhalt = await drive.ladeJson(eintrag.driveId);
   await db.speichere('archivDateien', { id: eintrag.id, inhalt });

@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D290 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v182
+**Stand:** D291 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v183
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -39,7 +39,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Die Untertabs (Projekte, Annahmen, Stammdaten) bleiben beim Scrollen oben fixiert (D193)
 - Bei jedem neuen Einstieg in einen Tab ist der erste Umschalter offen (Übersicht: „Alle Konten“, Auswertungen: Dashboard, D287); die Wahl gilt nur, solange man im Tab bleibt (D266)
 - Stammdaten: Umschalter Konten · Kategorien · Empfänger · Daten & Sicherheit · Papierkorb · Einstellungen (D180, D205, D236)
-- Übersicht: Monat per Wischen wechseln (D200); Wolke oben zeigt den letzten Drive-Abgleich (D202); Google-Anmeldung direkt nach dem App-Login (D290)
+- Übersicht: Monat per Wischen wechseln (D200); Wolke oben zeigt den letzten Drive-Abgleich (D202); Google-Anmeldung direkt nach dem App-Login (D290) mit gemerktem Konto (D291)
 - Buchungen wischen: rechts = Papierkorb, links = Kopie (D211, am Handy bestätigt); Sicherungsdatei wahlweise mit Passwort (D212)
 - Auslagen mit Rückzahlung (D214); automatisches Aufrunden auf volle Euro aufs Sparkonto (D215); PayPal-Ausgaben automatisch vom Girokonto ausgleichen (D216)
 - Verträge: Laufzeit als Mindestlaufzeit oder Enddatum, Vertrag aus wiederkehrender Buchung anlegen (D219–D226); gekoppelte wiederkehrende Umbuchung (D227)
@@ -3533,3 +3533,11 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - Zählt das Antippen nicht mehr (Passkey startet von selbst oder dauert zu lange), bleibt es bei D70: Anmeldung beim
   nächsten Antippen. Ist die Google-Anmeldung noch länger als 10 Minuten gültig, wird nur abgeglichen.
 - Ganz ohne Google-Fenster geht es weiterhin nicht (bräuchte einen Server, siehe D70).
+
+## D291 – Google-Konto merken
+*Rückmeldung des Nutzers, 30.12.2026 (ergänzt D290)*
+- Bei mehreren Google-Konten im Browser weiß Google beim automatischen Anmelden nicht, welches gemeint ist, und fragt nach.
+  Die App merkt sich deshalb die Adresse des verbundenen Kontos und gibt sie mit (`login_hint`).
+- Die Adresse liegt nur auf dem Gerät (localStorage `finanzapp-drive-konto`), nicht im Datenstand und nicht im Code.
+- „Trennen“ vergisst sie; beim Verbinden in den Stammdaten kann ein anderes Konto gewählt werden.
+- Beim ersten Mal nach dem Update kann Google noch einmal nach dem Konto fragen.

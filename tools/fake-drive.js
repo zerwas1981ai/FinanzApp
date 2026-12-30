@@ -29,6 +29,7 @@ window.fetch = async (url, opt = {}) => {
   const u = new URL(url);
   const m = opt.method ?? 'GET';
   const ok = (body, status = 200) => new Response(typeof body === 'string' || body instanceof Blob ? body : JSON.stringify(body), { status });
+  if (u.pathname.endsWith('/about')) return ok({ user: { emailAddress: 'test@example.com' } });
   const idMatch = u.pathname.match(/files\/([^/]+)$/);
   if (u.pathname.startsWith('/upload/')) {
     const text = await opt.body.text();
