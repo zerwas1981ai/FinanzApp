@@ -41,7 +41,7 @@
 // sonst geht es mit dem Folgemonat los (D267 – vorher landete die spätere Rate doppelt im Folgemonat). Zahlungen sind die echten Buchungen der
 // verknüpften wiederkehrenden Buchungen und – wo noch nicht gebucht – deren Termine (auch künftige).
 
-import { termine, erledigteTermine, monatsende, plusMonate, wirksam, betragAm } from './termine.js';
+import { termine, erledigteTermine, monatsende, plusMonate, wirksam } from './termine.js';
 import { istAktiv } from './rechnen.js';
 import { mitAusnahme } from './annahmen.js';
 
@@ -405,12 +405,6 @@ export function letzteRateFehlt(f, plan, { wiederkehrend = [] }) {
     .find((x) => x?.ende && x.ende < monatsende(monatsAnfang)) ?? null;
   const waere = w ? termine({ ...w, ende: null }, monatsAnfang, monatsende(monatsAnfang))[0] : null;
   return { monat: plan.endeMonat, w, rateEnde: w?.ende ?? null, terminWaere: waere?.datum ?? null };
-}
-
-/** D270: neue Betragsstufe ab einem Datum (spätere Stufen entfallen) – für „Betrag anpassen“ */
-export function mitNeuemBetrag(w, ab, betragCent) {
-  const stufen = [...(w.stufen ?? []).filter((x) => x.ab < ab), { ab, betragCent }];
-  return { ...w, stufen, geaendertAm: new Date().toISOString() };
 }
 
 /* ======================= D270: Bausparvertrag (Ansparphase → Darlehensphase) ======================= */

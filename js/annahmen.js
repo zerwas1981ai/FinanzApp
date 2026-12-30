@@ -29,7 +29,7 @@
 import * as db from './db.js';
 import { istGueltigesDatum, formatDatum } from './format.js';
 import { STANDARD_EINSTELLUNGEN } from './migrationen.js';
-import { betragAm, regelBetrag, terminBetrag, INTERVALLE, TAG_REGELN, TAGE_SCHRITT, startNachRegel } from './prognose.js';
+import { regelBetrag, terminBetrag, INTERVALLE, TAG_REGELN, TAGE_SCHRITT, startNachRegel } from './prognose.js';
 import { istJaehrlich, budgetZeitraum, ueberschneiden } from './jahresbudget.js';
 
 /** Empfänger/Absender (Datenversion 8): undefined = unverändert, bei Umbuchungen leer */

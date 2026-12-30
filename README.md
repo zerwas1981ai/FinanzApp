@@ -10,9 +10,9 @@ Ziele, Regeln und aktueller Stand: `CLAUDE.md` · fachliche Details: `SPEC.md` �
 
 | Tab | Inhalt |
 |---|---|
-| **Übersicht** | Kontostände heute, zum Monats- und Jahresende; Monatsansicht je Konto mit Tagesständen; Zukunftsmonate bis 2050; Hinweise (Budgets, Erkennung, Monatsabschluss) |
+| **Übersicht** | Kontostände heute, zum Monats- und Jahresende; Monatsansicht je Konto mit Tagesständen; Zukunftsmonate bis 2050; alle Hinweise gesammelt unter „Zu erledigen“, „Noch erwartet“ bis Monatsende |
 | **Auswertungen** | Dashboard (ein Monat auf einen Blick), Liste mit Filter und Sortierung, Analyse nach Kategorien oder Empfängern, Rückblick (6 Monate/Jahr), Belege |
-| **Projekte** | Projekte (z. B. Umbau, Urlaub), Relevante Ausgaben (z. B. für Garantie), **Auslagen** |
+| **Projekte** | Finanzierung (Hauskredite, Bausparvertrag, Belastung), Projekte (z. B. Umbau, Urlaub), Relevante Ausgaben (z. B. für Garantie), **Auslagen** |
 | **Annahmen** | Budgets, wiederkehrende Buchungen, Verträge, Energie (Abschlagsrechner), geplante Einmalbuchungen |
 | **Stammdaten** | Konten, Kategorien, Empfänger, Daten & Sicherheit (Drive, App-Login, Export, Archiv), Papierkorb, Einstellungen |
 
@@ -64,15 +64,17 @@ welche App sich anmelden möchte. Du trägst sie in der App ein; sie steht nicht
    überprüft“: auf **Weiter** (es ist ja deine eigene App) → Zugriff erlauben.
 
 Danach legt die App in deinem Drive den Ordner **Finanzapp** an (Datendatei, `Belege/`,
-`Backups/`, `Relevante Ausgaben/`). Sie sieht in deinem Drive **nur** Dateien, die sie selbst angelegt hat.
+`Backups/`, `Relevante Ausgaben/`, `Verträge/`). Sie sieht in deinem Drive **nur** Dateien, die sie selbst angelegt hat.
 
 **Zweites Gerät (z. B. Handy):** Dort ebenfalls die Client-ID eintragen und verbinden. Die App
 fragt dann, ob sie den Stand aus Drive übernehmen soll.
 
 **Anmeldung:** Google erlaubt nur eine Anmeldung für etwa eine Stunde. Ist sie abgelaufen (oder
 nach einem Neustart), erneuert die App sie direkt nach dem App-Login oder beim nächsten Antippen
-von selbst – ein Google-Fenster blitzt kurz auf. Danach gleicht sie automatisch ab (beim Speichern, wenn das Gerät wieder online
-ist und wenn die App in den Vordergrund kommt). Zeigt der Wolken-Knopf „⬆ N nicht hochgeladen“,
+von selbst – ein Google-Fenster blitzt kurz auf. Mit Passkey ist meist noch ein Antippen irgendwo in
+der App nötig, weil der Browser das Fenster sonst blockiert. Das Google-Konto merkt sich die App je
+Gerät. Danach gleicht sie automatisch ab (beim Speichern, wenn das Gerät wieder online ist und wenn
+die App in den Vordergrund kommt). Zeigt der Wolken-Knopf „⬆ N nicht hochgeladen“,
 sind Änderungen noch nicht in Drive: einfach darauf tippen. Ohne Anmeldung arbeitet die App ganz
 normal auf dem Gerät weiter.
 
@@ -129,7 +131,7 @@ zuletzt archivierte Jahr lässt sich von Hand zurückholen.
 
 | Befehl | Was er tut |
 |---|---|
-| `npm test` | automatische Tests (Beträge, Datum, Migrationen, Prognose, Budgets, Abgleich, Export, Archiv, Auslagen, Aufrunden, Ausgleich) |
+| `npm test` | automatische Tests (Beträge, Datum, Migrationen, Prognose, Budgets, Abgleich, Export, Archiv, Auslagen, Aufrunden, Ausgleich, Verträge, Energie, Finanzierung, Dashboard) |
 | `npm run icons` | App-Symbole neu erzeugen |
 
 ## Ordner

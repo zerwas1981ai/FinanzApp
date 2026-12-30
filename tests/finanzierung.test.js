@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   monatsZins, zahlungen, tilgungsplan, baueFinanzierung, parseProzent, endeVorschlag, mitEndeDerRate, gruppiere,
-  sparplan, bausparPlan, zwischenPlan, alteZinszahlungen, abgeleiteteZahlungen, endeBis, mitNeuemBetrag, sparEndeVorschlag, letzteRateFehlt,
+  sparplan, bausparPlan, zwischenPlan, alteZinszahlungen, abgeleiteteZahlungen, endeBis, sparEndeVorschlag, letzteRateFehlt,
   sortiereBausteine, verschiebeBaustein, belastung,
 } from '../js/finanzierung.js';
 import { termine } from '../js/termine.js';

@@ -10,7 +10,7 @@ import * as db from '../db.js';
 import { formatEuro, formatDatum, formatMonat, centZuEingabe, parseEuro, istGueltigesDatum } from '../format.js';
 import { dialog, toast, eingabe, datenGeaendert } from '../ui.js';
 import { mitAusnahme, budgetMitMonatsAusnahme } from '../annahmen.js';
-import { betragAm, terminBetrag, regelBetrag as budgetRegelBetrag } from '../prognose.js';
+import { terminBetrag, regelBetrag as budgetRegelBetrag } from '../prognose.js';
 import { geplantDialog } from './annahmen.js';
 import { oeffneBuchungsdialog } from './buchung-dialog.js';
 

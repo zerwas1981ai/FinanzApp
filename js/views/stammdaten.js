@@ -122,7 +122,7 @@ function kontenBereich(konten, neu) {
     sichtbar.length === 0
       ? h('p', { class: 'leer' }, konten.length
         ? 'Alle Konten sind archiviert.'
-        : 'Noch keine Konten. Lege dein erstes Konto an oder lade unten die Testdaten.')
+        : 'Noch keine Konten. Lege dein erstes Konto an.')
       : h('ul', { class: 'liste' }, sichtbar.map((k) => kontoZeile(k, konten, neu))),
     anzahlArchiv > 0 && schalter(`Archivierte Konten anzeigen (${anzahlArchiv})`, ansicht.kontenArchiv, (an) => {
       ansicht.kontenArchiv = an;

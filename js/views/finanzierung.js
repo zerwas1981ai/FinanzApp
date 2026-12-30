@@ -26,7 +26,6 @@ const offeneJahre = new Set(); // aufgeklappte Jahre im Tilgungsplan ("kreditId|
 const monatText = (m) => formatMonat(Number(m.slice(0, 4)), Number(m.slice(5, 7)));
 // Am Handy kurz: „09/2026“
 const monatZelle = (m) => [h('span', { class: 'nur-breit' }, monatText(m)), h('span', { class: 'nur-schmal' }, `${m.slice(5, 7)}/${m.slice(0, 4)}`)];
-const prozentText = (x) => `${x.toLocaleString('de-DE', { maximumFractionDigits: 3 })} %`;
 /** D282: Schuld bzw. Belastung als negativer Betrag (rot); 0 ohne Vorzeichen */
 const minus = (cent, attr = {}) => h('strong', { ...attr, class: [attr.class, cent > 0 ? 'negativ' : ''].filter(Boolean).join(' ') }, formatEuro(-cent));
 const MONATSNAMEN = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];

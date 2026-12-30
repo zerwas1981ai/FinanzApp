@@ -8,11 +8,10 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 
 ## Aktueller Stand
 - Alle Grundfunktionen sind fertig und online (GitHub Pages); seitdem Verbesserungsrunden auf Wunsch.
-- Letzte Entscheidung: D291, Cache-Version in sw.js: finanzapp-v183, Datenmodell-Version 36.
+- Letzte Entscheidung: D292, Cache-Version in sw.js: finanzapp-v184, Datenmodell-Version 36.
 - Hausfinanzierung (D265) in 6 Schritten: Schritt 1 (Annuitätendarlehen), 2 (Bauspardarlehen, Klammer „Haus“, D269) und 3+4 (Bausparvertrag Ansparphase, Zwischenfinanzierung, D270) fertig, dazu vorzeitige Ablösung des Bauspardarlehens (D271); jeden weiteren Schritt vorher mit dem Nutzer besprechen.
 - Tests mit `npm test`, alle grün. `tests/wegweiser.test.js` prüft, ob diese Zeile, der Wegweiser in DECISIONS.md und sw.js zum Code passen.
-- Noch nicht am echten Handy geprüft: Monatswechsel per Wischen (D200), Zurück-Taste schließt Dialoge (D176), Tempo mit vielen Daten;
-  Auslagen/Aufrunden/Ausgleich (D214–D216) noch nicht mit echten Daten und Abgleich zwischen zwei Geräten.
+- Vom Nutzer am echten Handy geprüft (30.12.2026): Monatswechsel per Wischen (D200), Zurück-Taste (D176), Tempo mit vielen Daten, Auslagen/Aufrunden/Ausgleich auch zwischen zwei Geräten (D214–D216).
 
 ## Arbeitsweise (wichtig)
 - Nur umsetzen, was der Nutzer verlangt; nichts ungefragt vorbauen.
@@ -26,8 +25,8 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 - DECISIONS.md nur lesen, wenn eine konkrete D-Nummer gebraucht wird (gezielt suchen, nicht ganz lesen).
   Der Abschnitt „Was gilt aktuell“ (erste ~60 Zeilen) fasst zusammen, was spätere Einträge aufgehoben haben.
 - Sparsam lesen: erst die Dateiliste unten nutzen, dann mit Grep gezielt suchen. Dateien über 25 KB
-  (style.css, views/annahmen, stammdaten, uebersicht, buchung-dialog, energie, vertraege, prognose, auswertung,
-  sync/abgleich, annahmen, buchungen) nur ausschnittweise lesen. README.md ist eine Anleitung für den Nutzer, nicht lesen.
+  (style.css; views: annahmen, finanzierung, stammdaten, uebersicht, buchung-dialog, energie, vertraege, auswertung-analyse;
+  js: finanzierung, prognose, auswertung, sync/abgleich, annahmen, buchungen, testdaten) nur ausschnittweise lesen. README.md ist eine Anleitung für den Nutzer, nicht lesen.
 - Bei jeder neuen D-Nummer: Eintrag in DECISIONS.md, dort „Was gilt aktuell“ (Stand-Zeile, ggf. Liste) und die Zeile oben mitpflegen.
 
 ## Technik-Rahmen
@@ -56,7 +55,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 - **Rechnen** (`js/`): `rechnen.js` Kontostände, Monatsübersicht, `zaehltCent` · `prognose.js` Monatsprognose, Budgethinweise, Zeitleiste bis 2050 ·
   `termine.js` Datums-Helfer, Termine wiederkehrender Buchungen · `budgets.js` Budgets je Kategorie/Konto, Vorschlag · `jahresbudget.js` Jahresbudget-Tranchen (D90) ·
   `annahmen.js` Budgets, wiederkehrende/geplante Buchungen, Projekte bauen, Einstellungen · `auswertung.js` Filtern, Sortieren, Summen für Auswertungen ·
-  `dashboard.js` Zahlen fürs Dashboard (D287) · `rueckblick.js` Rückblick 6 Monate/Jahr · `finanzierung.js` Tilgungsplan Annuitätendarlehen (D265)
+  `dashboard.js` Zahlen fürs Dashboard (D287) · `rueckblick.js` Rückblick 6 Monate/Jahr · `finanzierung.js` Kredite, Bausparvertrag, Zwischenfinanzierung, Belastung (D265–D283)
 - **Buchungen und Daten** (`js/`): `buchungen.js` Buchungen, Umbuchungen, Papierkorb, Aufrunden (D215), Ausgleich (D216), mehrere ändern ·
   `auslagen.js` Auslagen/Rückzahlungen (D214) · `konten.js` Kontoreihenfolge · `kategorien.js` Unterkategorien verschieben/zusammenführen ·
   `empfaenger.js` Empfänger vereinheitlichen · `relevant.js` Relevante Ausgaben · `vertraege.js` Verträge, Laufzeit, Kündigung · `energie.js` Abschlagsrechner Strom/Gas ·

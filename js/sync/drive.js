@@ -1,4 +1,4 @@
-// Etappe 6: Zugriff auf Google Drive (Anmeldung + Dateien). Siehe DECISIONS.md D60–D62.
+// Etappe 6: Zugriff auf Google Drive (Anmeldung + Dateien). Siehe DECISIONS.md D60–D62, D290, D291.
 //
 // - Anmeldung mit "Google Identity Services" (Token-Verfahren für Web-Apps, ohne Server und
 //   ohne Geheimnis). Die Client-ID gibt der Nutzer in den Stammdaten ein; sie steht nicht im Code.

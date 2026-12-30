@@ -4,7 +4,7 @@
 
 import { istAktiv, kontostand, buchungenVonKonto, wirkungCent, zaehltCent } from './rechnen.js';
 import { istJaehrlich } from './jahresbudget.js';
-import { nurWirksam, annahmeTitel, monatsende, plusMonate, plusTage, termine, terminWirkung, offeneTermine } from './termine.js';
+import { annahmeTitel, monatsende, plusMonate, plusTage, termine, terminWirkung, offeneTermine } from './termine.js';
 import { budgetFuerMonat, budgetHauptVon, budgetSchluessel, budgetPaare, jahresbudgetPlan } from './budgets.js';
 
 // Weitergabe, damit bestehende Importe aus prognose.js unverändert funktionieren (D258)

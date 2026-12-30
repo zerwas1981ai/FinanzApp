@@ -1,4 +1,4 @@
-// Etappe 6: Abgleich dieses Geräts mit Google Drive. Siehe DECISIONS.md D60–D62.
+// Etappe 6: Abgleich dieses Geräts mit Google Drive. Siehe DECISIONS.md D60–D62, D290, D291.
 //
 // Ablauf eines Abgleichs (gleicheAb):
 //  1. Wartende Belege hochladen, zum Löschen vorgemerkte Belege in den Drive-Papierkorb legen.

@@ -35,7 +35,6 @@ import { ablesungDialog } from './energie.js';
 
 const ALLE = '__alle'; // gemerkte Auswahl "Alle Konten"
 
-const nachName = (a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
 // alleAnzeigen: "kontoId|JJJJ-MM-01", wenn für dieses Konto/diesen Monat alle Buchungen gezeigt werden
 // summenOffen (D112): Monatsblock aufgeklappt? Standard zu, bleibt so, solange die App offen ist
 const ansicht = { jahr: null, monat: null, alleAnzeigen: null, summenOffen: false, verlaufOffen: false }; // verlaufOffen: D251/D252
@@ -70,7 +69,7 @@ export async function zeigeUebersicht(container) {
       h('h1', { class: 'seitentitel' }, 'Übersicht'),
       h('section', { class: 'bereich' },
         h('p', {}, konten.length ? 'Alle Konten sind archiviert.' : 'Noch keine Konten vorhanden.'),
-        h('p', { class: 'hinweis' }, 'Lege unter Stammdaten ein Konto an oder lade dort die Testdaten.'),
+        h('p', { class: 'hinweis' }, 'Lege unter Stammdaten dein erstes Konto an.'),
         h('a', { class: 'knopf knopf-primaer', href: '#stammdaten' }, 'Zu den Stammdaten')),
     );
     return;

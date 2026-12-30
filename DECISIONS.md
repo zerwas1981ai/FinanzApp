@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D291 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v183
+**Stand:** D292 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v184
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -66,7 +66,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Kürzel bis 10 Zeichen; Gruppenkopf ohne Anzahl; ▲/▼ vor den Beträgen (gleich ausgerichtet), Beträge ganz rechts (D281)
 - Restschuld und Belastung mit Minus in Ausgabenfarbe wie negative Kontostände; Guthaben positiv (D282); im Tilgungsplan auch Rate, Zins und Restschuld mit Minus (D283)
 
-**Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz, Archiv-Erinnerung (D182–D185); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
+**Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz (D182–D184); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
 
 **Datenstand:** Alte Schubladen (werden geleert): szenarien, sparziele, vorlagen.
 Sammlungen: konten, kategorien, buchungen, abstimmungen, budgets, wiederkehrend, hinweise, einstellungen, geplant,
@@ -3541,3 +3541,12 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - Die Adresse liegt nur auf dem Gerät (localStorage `finanzapp-drive-konto`), nicht im Datenstand und nicht im Code.
 - „Trennen“ vergisst sie; beim Verbinden in den Stammdaten kann ein anderes Konto gewählt werden.
 - Beim ersten Mal nach dem Update kann Google noch einmal nach dem Konto fragen.
+
+## D292 – Dokumentation geprüft, Ungenutztes entfernt
+*Wunsch des Nutzers, 30.12.2026*
+- README, SPEC, CLAUDE.md und der Wegweiser oben an den Stand D288–D291 angepasst (Übersicht, Menü, Finanzierung, Drive).
+- Entfernt: Funktion `mitNeuemBetrag` (seit D276 ohne Aufrufer), vier ungenutzte Importe, zwei Hilfsfunktionen und zwei CSS-Klassen.
+- Der Hinweis „Testdaten laden“ bei leerer App entfällt, weil es die Testdaten in der veröffentlichten App nicht gibt (D66).
+- Am Verhalten der App ändert sich sonst nichts.
+- Vom Nutzer mit echten Daten geprüft und in Ordnung: Wischen (D200), Zurück-Taste (D176), Tempo, Auslagen/Aufrunden/Ausgleich
+  auch zwischen zwei Geräten (D214–D216).

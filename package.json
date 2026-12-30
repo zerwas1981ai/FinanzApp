@@ -2,7 +2,7 @@
   "name": "finanzapp",
   "version": "0.1.0",
   "private": true,
-  "description": "Private Finanz-App (PWA) – Etappe 1",
+  "description": "Private Finanz-App (PWA): Konten, Buchungen, Budgets und Prognose",
   "type": "module",
   "scripts": {
     "start": "node server.js",

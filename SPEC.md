@@ -64,15 +64,18 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
 - Gelöschte Buchungen kommen zuerst in einen Papierkorb.
 
 ## Oberfläche (5 Tabs)
+Menü am PC ab 1024 px links, am Handy unten mit „+“ in der Mitte; Stammdaten am Handy oben rechts (D289).
+
 1. Übersicht
-   - Oben: Kasten „Übersicht“ (D164) mit Gesamtkontostand heute und prognostiziert zum Monats- und Jahresende (alle
-     Konten, D116) ( Einnahmen/Ausgaben des Monats entfallen, D115), Warnung bei Unterschreiten des
-     Mindestsaldos (mit erstem betroffenen Monat; im laufenden Monat nach dem
-     niedrigsten erwarteten Tagesstand mit Einnahmen in zeitlicher Reihenfolge, Budgetrest je Tag anteilig, D247), max. 2 Budget-Hinweise
-     (eingeklappt in einer Zeile, D117). Alle Warnungen und Hinweise stehen in der Karte
-     „Zu erledigen“ (D288); „Alle Konten“ zeigt dazu „Noch erwartet“ über alle Konten.
-     Keine Kategorie-Kacheln (Budgetauslastung steht je Konto unter „Noch
-     erwartet“, siehe DECISIONS.md D78)
+   - Oben (D288): Gesamtstand heute groß, daneben Prognose zum Monats- und Jahresende (alle Konten, D116) und der
+     tiefste Stand der nächsten 12 Monate
+   - Karte „Zu erledigen“ (D288) mit allen Warnungen und Hinweisen: Unterschreiten des Mindestsaldos (mit erstem
+     betroffenen Monat; im laufenden Monat nach dem niedrigsten erwarteten Tagesstand mit Einnahmen in zeitlicher
+     Reihenfolge, D247, Budgetrest mit festem Tagessatz, D286), max. 2 Budgethinweise (eingeklappt in einer Zeile, D117),
+     Kündigungsfristen, erkannte Zahlungen, Preisänderungen, Monatsabschluss, Jahreswechsel
+   - „Alle Konten“ zeigt „Noch erwartet“ über alle Konten. Keine Kategorie-Kacheln (Budgetauslastung steht je Konto
+     unter „Noch erwartet“, D78)
+   - PC ab 1024 px: zwei Spalten (D288)
    - „Alle Konten“: Aufstellung je Konto (heute, Monats-, Jahresende) mit Summe (D118)
    - Konten nebeneinander oder umschaltbar, je Konto Monatsansicht mit
      Zwischensummen; am PC Buchungen als Tabelle mit Tageszeilen (Tagesstand), am Handy
@@ -130,4 +133,6 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
   CSV/Excel, kompletter Datenstand als Datei sichern und wiederherstellen (D178), wahlweise mit Passwort verschlüsselt (D212)
 - App-Login: Pflicht-Passwort für alle Geräte (über Drive abgeglichen), je Gerät
   ersetzbar durch Passkey (siehe DECISIONS.md D83)
+- Google Drive: Anmeldung direkt nach dem App-Login, sonst beim nächsten Antippen (D70, D290); das Google-Konto
+  merkt sich die App je Gerät (D291)
 - Dark- und Hell-Modus umschaltbar, Schriftgröße je Gerät (D177); schlichtes, modernes Design
