@@ -3,7 +3,7 @@
 // Nur wenn das Netz fehlt, wird die zuletzt gespeicherte Kopie verwendet.
 // Finanzdaten werden hier NICHT gespeichert – nur Programmdateien.
 
-const CACHE = 'finanzapp-v185';
+const CACHE = 'finanzapp-v186';
 
 const APP_DATEIEN = [
   './',
@@ -48,6 +48,7 @@ const APP_DATEIEN = [
   './js/views/empfaenger.js',
   './js/abschluss.js',
   './js/jahreswechsel.js',
+  './js/checkliste.js',
   './js/rueckblick.js',
   './js/views/rueckblick.js',
   './js/verschluesselung.js',

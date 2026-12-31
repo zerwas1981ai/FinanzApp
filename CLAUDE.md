@@ -8,7 +8,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
 
 ## Aktueller Stand
 - Alle Grundfunktionen sind fertig und online (GitHub Pages); seitdem Verbesserungsrunden auf Wunsch.
-- Letzte Entscheidung: D293, Cache-Version in sw.js: finanzapp-v185, Datenmodell-Version 36.
+- Letzte Entscheidung: D294, Cache-Version in sw.js: finanzapp-v186, Datenmodell-Version 36.
 - Hausfinanzierung (D265) in 6 Schritten: Schritt 1 (Annuitätendarlehen), 2 (Bauspardarlehen, Klammer „Haus“, D269) und 3+4 (Bausparvertrag Ansparphase, Zwischenfinanzierung, D270) fertig, dazu vorzeitige Ablösung des Bauspardarlehens (D271); jeden weiteren Schritt vorher mit dem Nutzer besprechen.
 - Tests mit `npm test`, alle grün. `tests/wegweiser.test.js` prüft, ob diese Zeile, der Wegweiser in DECISIONS.md und sw.js zum Code passen.
 - Vom Nutzer am echten Handy geprüft (30.12.2026): Monatswechsel per Wischen (D200), Zurück-Taste (D176), Tempo mit vielen Daten, Auslagen/Aufrunden/Ausgleich auch zwischen zwei Geräten (D214–D216).
@@ -62,7 +62,7 @@ Oberfläche auf Deutsch, Währung Euro, deutsches Datums- und Zahlenformat.
   `monatsnotizen.js` Monatsnotiz · `suche.js` Lupe (Suche über alles) · `belegliste.js` Belege-Übersicht · `archiv.js` alte Jahre archivieren ·
   `export.js` CSV · `datensicherung.js` Backup-Vorschau · `verschluesselung.js` Sicherungsdatei mit Passwort
 - **Hinweise ohne KI** (`js/`): `erkennung.js` wiederkehrende Zahlungen, „↑ hoch“, Kategorie aus Notiz, Preisänderung · `abstimmhilfe.js` ·
-  `abschluss.js` Monatsabschluss · `jahreswechsel.js` Jahreswechsel-Check
+  `abschluss.js` Monatsabschluss · `jahreswechsel.js` Jahreswechsel-Check · `checkliste.js` Punkte abhaken, erledigt, wieder öffnen (D294)
 - **Login**: `login.js` Passwort-Regeln · `sperre.js` Passwort/Passkey · `views/sperre-ui.js` Anmeldebildschirm
 - **Drive** (`js/sync/`): `abgleich.js` Abgleich mit Konfliktabfrage, Backups, Archiv · `drive.js` Drive-Zugriff · `zusammenfuehren.js` zwei Stände zusammenführen
 - **Ansichten** (`js/views/`):

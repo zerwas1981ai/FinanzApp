@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D293 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v185
+**Stand:** D294 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v186
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -66,7 +66,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Kürzel bis 10 Zeichen; Gruppenkopf ohne Anzahl; ▲/▼ vor den Beträgen (gleich ausgerichtet), Beträge ganz rechts (D281)
 - Restschuld und Belastung mit Minus in Ausgabenfarbe wie negative Kontostände; Guthaben positiv (D282); im Tilgungsplan auch Rate, Zins und Restschuld mit Minus (D283)
 
-**Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz (D182–D184); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239), wieder zu öffnen (D293). KI bleibt außen vor.
+**Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz (D182–D184); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239); in beiden Listen Punkte einzeln abhaken (D294) und nach „erledigt“ wieder öffnen (D293). KI bleibt außen vor.
 
 **Datenstand:** Alte Schubladen (werden geleert): szenarien, sparziele, vorlagen.
 Sammlungen: konten, kategorien, buchungen, abstimmungen, budgets, wiederkehrend, hinweise, einstellungen, geplant,
@@ -3557,3 +3557,14 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
   „Jahreswechsel JJJJ ist erledigt. Wieder öffnen“. Sie zählt nicht als Hinweis; ohne Hinweise steht dort „nichts offen“.
 - „Wieder öffnen“ nimmt „erledigt“ und die beiden Hand-Haken (Preise, Sicherung) dieses Jahres zurück; der Check beginnt
   von vorn. Die übrigen Punkte prüft die App ohnehin selbst. Gilt über Drive auf allen Geräten.
+
+## D294 – Punkte im Monatsabschluss und Jahreswechsel-Check einzeln abhaken
+*Wunsch des Nutzers, 31.12.2026 (ändert D206, D239 und D293)*
+- Jeder offene Punkt hat den Knopf **„Abhaken“**, auch die von der App geprüften (z. B. Kündigungsfristen: angesehen, aber
+  bewusst nicht gekündigt). Danach steht „von Hand abgehakt“ mit „Zurücknehmen“. Das Öffnen der verlinkten Stelle hakt
+  nichts ab, denn die App weiß nicht, ob dort alles erledigt ist. Der kaum erkennbare Knopf im Kreis ○ entfällt.
+- Der Haken gilt für diesen Monat bzw. dieses Jahr, auch wenn später etwas Neues dazukommt.
+- „Als erledigt markieren“ heißt jetzt „Alles als erledigt markieren“, damit es nicht mit dem einzelnen Punkt verwechselt wird.
+- „Wieder öffnen“ (D293) gibt es jetzt auch beim Monatsabschluss, wenn er von Hand erledigt oder abgehakt wurde – sonst wäre
+  der letzte Haken nicht zurückzunehmen.
+- Gemeinsame Logik in `js/checkliste.js`; Haken in `einstellungen` ('abschluss' neu mit `haken`), keine neue Datenmodell-Version.

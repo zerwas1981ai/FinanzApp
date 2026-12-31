@@ -25,10 +25,11 @@ import { umbuchungKnopf, kennzahlenBereich, erwartetBereich, erwartetGesamtBerei
 import { kontostandVerlauf } from '../dashboard.js';
 import { zeitleisteBereich, postenListe } from './zeitleiste.js';
 import { oeffnePostenDialog } from './posten-dialog.js';
-import { erkanntBereich, jahreswechselBereich, jahreswechselOeffnenKnopf, abgelehnteVorschlaege, hochMarke, preisBereich, abgelehntePreise, abschlussBereich, erledigteAbschluesse } from './erkennung.js';
+import { erkanntBereich, jahreswechselBereich, wiederOeffnenZeile, abgelehnteVorschlaege, hochMarke, preisBereich, abgelehntePreise, abschlussBereich } from './erkennung.js';
 import { abschlussMonat, abschlussPruefung } from '../abschluss.js';
 import { wiederkehrendVorschlaege, ungewoehnlicheBuchungen, preisAenderungen } from '../erkennung.js';
-import { jahreswechselJahr, jahreswechselPruefung, jahreswechselStand } from '../jahreswechsel.js';
+import { jahreswechselJahr, jahreswechselPruefung } from '../jahreswechsel.js';
+import { listenStand, mitHaken } from '../checkliste.js';
 import { abstimmVorschlaege } from '../abstimmhilfe.js';
 import { buchungenWischbar } from './wisch-buchung.js';
 import { ablesungDialog } from './energie.js';
@@ -93,11 +94,23 @@ export async function zeigeUebersicht(container) {
   const kennzahlen = kennzahlenBereich(prognose, heute, prognoseJahresende(zl, heute), kontostandVerlauf(zl, heute).tiefster);
   // D239: Jahreswechsel-Check vom 15.12. bis 31.01. (enthält die Archiv-Erinnerung aus D185)
   const wechselJahr = jahreswechselJahr(heute);
-  const wechselStand = jahreswechselStand(alleDaten.einstellungen, wechselJahr);
+  const wechselStand = listenStand(alleDaten.einstellungen, 'jahreswechsel', wechselJahr);
   const jahreswechsel = !wechselJahr || wechselStand.erledigt ? null
     : jahreswechselBereich(wechselJahr, jahreswechselPruefung(alleDaten, wechselJahr, heute, wechselStand.haken));
-  // D293: erledigt oder alles abgehakt → unten in der Karte wieder öffnen
-  const todoFuss = wechselJahr && !jahreswechsel ? jahreswechselOeffnenKnopf(wechselJahr) : null;
+  // D206: Monatsabschluss des Vormonats (1. bis 10.), solange nicht alles erledigt oder abgehakt ist;
+  // D238: schon am Monatsletzten, mit dem Punkt Zählerstände (ersetzt den eigenen Hinweis aus D233)
+  const am = abschlussMonat(heute);
+  const amStand = listenStand(alleDaten.einstellungen, 'abschluss', am);
+  const abschluss = !am || amStand.erledigt ? null
+    : abschlussBereich(am, mitHaken(abschlussPruefung(alleDaten, offeneTermine(daten, heute, `${am}-31`), am), amStand.haken), {
+      zaehler: { text: 'Erfassen …', beiKlick: (p) => ablesungDialog({ ...alleDaten, zaehler: p.offen }) },
+    });
+  // D293/D294: erledigt oder alles abgehakt → unten in der Karte wieder öffnen. Beim Monatsabschluss nur, wenn etwas
+  // von Hand erledigt wurde (sonst gibt es nichts zurückzunehmen)
+  const todoFuss = [
+    !abschluss && (amStand.erledigt || amStand.haken.length > 0) && wiederOeffnenZeile('abschluss', am),
+    !jahreswechsel && wechselJahr && wiederOeffnenZeile('jahreswechsel', wechselJahr),
+  ].filter(Boolean);
   // D288: alle Hinweise zusammen in der Karte „Zu erledigen“
   const zuErledigen = [
     hinweisBereich(hinweise, daten),
@@ -105,15 +118,7 @@ export async function zeigeUebersicht(container) {
     // D182: erkannte wiederkehrende Zahlungen
     erkanntBereich(wiederkehrendVorschlaege(alleDaten.buchungen, alleDaten.wiederkehrend, abgelehnteVorschlaege(alleDaten.einstellungen), heute), alleDaten),
     preisBereich(preisAenderungen(alleDaten.wiederkehrend, alleDaten.buchungen, heute, abgelehntePreise(alleDaten.einstellungen)), alleDaten), // D203
-    // D206: Monatsabschluss des Vormonats (1. bis 10.), solange nicht alles erledigt oder abgehakt ist;
-    // D238: schon am Monatsletzten, mit dem Punkt Zählerstände (ersetzt den eigenen Hinweis aus D233)
-    (() => {
-      const am = abschlussMonat(heute);
-      if (!am || erledigteAbschluesse(alleDaten.einstellungen).includes(am)) return null;
-      return abschlussBereich(am, abschlussPruefung(alleDaten, offeneTermine(daten, heute, `${am}-31`), am), {
-        zaehler: { text: 'Erfassen …', beiKlick: (p) => ablesungDialog({ ...alleDaten, zaehler: p.offen }) },
-      });
-    })(),
+    abschluss, // D206
     jahreswechsel, // D239
   ];
 

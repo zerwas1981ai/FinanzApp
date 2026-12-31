@@ -1,14 +1,12 @@
 // D239: Jahreswechsel-Check. Vom 15.12. bis 31.01. steht oben in der Übersicht eine Liste wie beim
 // Monatsabschluss (D206): Budgets fürs neue Jahr, Kündigungsfristen im 1. Quartal, Preisänderungen ab Januar,
 // Archiv des Vorjahres (ersetzt die Archiv-Erinnerung aus D185) und eine Jahres-Sicherungsdatei.
-// Was die App selbst prüfen kann, hakt sie ab; den Rest hakt der Nutzer von Hand ab.
+// Was die App selbst prüfen kann, hakt sie ab; von Hand abhaken lässt sich jeder Punkt (D294, checkliste.js).
 // Reine Funktionen ohne Datenbank – mit `npm test` geprüft.
 
 import { vertragsStand } from './vertraege.js';
 import { naechstesArchivJahr } from './archiv.js';
-
-/** Punkte, die nur von Hand abgehakt werden (gespeichert in einstellungen 'jahreswechsel') */
-export const HAND_PUNKTE = ['preise', 'sicherung'];
+import { mitHaken } from './checkliste.js';
 
 /** Für welches neue Jahr gilt heute der Check? 15.12.–31.12. → nächstes Jahr, 01.01.–31.01. → dieses Jahr, sonst null */
 export function jahreswechselJahr(heute) {
@@ -32,7 +30,7 @@ function deckt(b, monat) {
 /**
  * Prüfpunkte für den Wechsel ins Jahr `neuesJahr`.
  * daten: { budgets, kategorien, konten, vertraege, buchungen }; haken: von Hand abgehakte Punkt-IDs.
- * Ergebnis: [{ id, titel, ok, text, hand? }]
+ * Ergebnis: [{ id, titel, ok, text, vonHand? }]
  */
 export function jahreswechselPruefung(daten, neuesJahr, heute, haken = []) {
   const altesJahr = neuesJahr - 1;
@@ -57,7 +55,7 @@ export function jahreswechselPruefung(daten, neuesJahr, heute, haken = []) {
   const archiv = naechstesArchivJahr({ buchungen: daten.buchungen ?? [] }, heute);
   const archivOffen = archiv && archiv.anzahl > 0 ? archiv : null;
 
-  return [
+  return mitHaken([
     {
       id: 'budgets', titel: `Budgets für ${neuesJahr}`, ok: endend.length === 0,
       text: endend.length ? `Endet mit ${altesJahr}: ${endend.map((b) => `${name(daten.kategorien, b.kategorieId)} (${name(daten.konten, b.kontoId)})`).join(', ')}` : '',
@@ -67,7 +65,7 @@ export function jahreswechselPruefung(daten, neuesJahr, heute, haken = []) {
       text: fristen.length ? fristen.map(({ v, s }) => `${v.name} bis ${datum(s.kuendigenBis)}`).join(', ') : '',
     },
     {
-      id: 'preise', titel: `Preisänderungen ab Januar ${neuesJahr} eingetragen`, ok: haken.includes('preise'), hand: true,
+      id: 'preise', titel: `Preisänderungen ab Januar ${neuesJahr} eingetragen`, ok: false, // nur von Hand
       text: 'z. B. neue Beiträge, Abos oder Abschläge bei den wiederkehrenden Buchungen',
     },
     {
@@ -75,36 +73,8 @@ export function jahreswechselPruefung(daten, neuesJahr, heute, haken = []) {
       text: archivOffen ? `${archivOffen.jahr} kann archiviert werden${archivOffen.hindernis ? ` – ${archivOffen.hindernis}` : ''}` : '',
     },
     {
-      id: 'sicherung', titel: 'Jahres-Sicherungsdatei heruntergeladen', ok: haken.includes('sicherung'), hand: true,
+      id: 'sicherung', titel: 'Jahres-Sicherungsdatei heruntergeladen', ok: false, // nur von Hand
       text: '„Kompletter Datenstand (JSON)“ unter Daten & Sicherheit',
     },
-  ];
-}
-
-/** Gespeicherter Stand (einstellungen 'jahreswechsel'): { erledigt: [Jahre], haken: { Jahr: [Punkt-IDs] } } */
-export function jahreswechselStand(einstellungen, neuesJahr) {
-  const e = (einstellungen ?? []).find((x) => x.id === 'jahreswechsel') ?? {};
-  return { erledigt: (e.erledigt ?? []).includes(neuesJahr), haken: e.haken?.[neuesJahr] ?? [] };
-}
-
-/** Hand-Haken umschalten; gibt den neuen Datensatz zurück (ältere Jahre werden aufgeräumt) */
-export function hakenUmschalten(alt, neuesJahr, punkt, jetzt = new Date().toISOString()) {
-  if (!HAND_PUNKTE.includes(punkt)) throw new Error('Dieser Punkt wird automatisch geprüft.');
-  const basis = alt ?? { id: 'jahreswechsel', erledigt: [], haken: {} };
-  const bisher = basis.haken?.[neuesJahr] ?? [];
-  const neu = bisher.includes(punkt) ? bisher.filter((p) => p !== punkt) : [...bisher, punkt];
-  return { ...basis, haken: { [neuesJahr]: neu }, geaendertAm: jetzt };
-}
-
-/** D293: Check wieder öffnen – „erledigt“ und die Hand-Haken dieses Jahres zurücknehmen, er beginnt von vorn */
-export function wiederOeffnen(alt, neuesJahr, jetzt = new Date().toISOString()) {
-  const basis = alt ?? { id: 'jahreswechsel', erledigt: [], haken: {} };
-  const { [neuesJahr]: _weg, ...haken } = basis.haken ?? {};
-  return { ...basis, erledigt: (basis.erledigt ?? []).filter((j) => j !== neuesJahr), haken, geaendertAm: jetzt };
-}
-
-/** Ganzen Check als erledigt markieren */
-export function alsErledigt(alt, neuesJahr, jetzt = new Date().toISOString()) {
-  const basis = alt ?? { id: 'jahreswechsel', erledigt: [], haken: {} };
-  return { ...basis, erledigt: [...new Set([...(basis.erledigt ?? []), neuesJahr])].sort().slice(-5), geaendertAm: jetzt };
+  ], haken);
 }

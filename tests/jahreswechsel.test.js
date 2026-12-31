@@ -1,7 +1,8 @@
 // Tests zu D239 (Jahreswechsel-Check) – nur erfundene Testdaten
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { jahreswechselJahr, jahreswechselPruefung, jahreswechselStand, hakenUmschalten, alsErledigt, wiederOeffnen } from '../js/jahreswechsel.js';
+import { jahreswechselJahr, jahreswechselPruefung } from '../js/jahreswechsel.js';
+import { listenStand, mitHaken, hakenUmschalten, alsErledigt, wiederOeffnen } from '../js/checkliste.js';
 
 test('D239: Zeitfenster 15.12. bis 31.01.', () => {
   assert.equal(jahreswechselJahr('2026-12-14'), null);
@@ -36,28 +37,40 @@ test('D239: Budgets ohne Nachfolger, Kündigungsfristen, Archiv', () => {
   assert.equal(p[0].text, 'Endet mit 2026: Lebensmittel (Giro (Test)), Urlaub (Giro (Test))', 'Freizeit hat einen Nachfolger, 2025 ist schon vorbei');
   assert.equal(p[1].text, 'Fitness (Test) bis 31.12.', 'Handy erst 2027-06 – nicht im 1. Quartal');
   assert.match(p[3].text, /^2025 kann archiviert werden/);
-  assert.ok(p[2].hand && p[4].hand);
+  // D294: auch von der App geprüfte Punkte lassen sich abhaken
+  const v = jahreswechselPruefung(daten, 2027, '2026-12-20', ['vertraege']);
+  assert.deepEqual(v.map((x) => [x.id, x.ok, Boolean(x.vonHand)])[1], ['vertraege', true, true]);
+  assert.equal(v.filter((x) => x.ok).length, 1);
 
   const leer = jahreswechselPruefung({ kategorien, konten, budgets: [], vertraege: [], buchungen: [] }, 2027, '2026-12-20', ['preise', 'sicherung']);
   assert.ok(leer.every((x) => x.ok));
 });
 
+const ID = 'jahreswechsel';
+
 test('D239: Haken und Erledigt speichern', () => {
-  const a = hakenUmschalten(null, 2027, 'preise', 'T1');
+  const a = hakenUmschalten(null, ID, 2027, 'preise', 'T1');
   assert.deepEqual(a, { id: 'jahreswechsel', erledigt: [], haken: { 2027: ['preise'] }, geaendertAm: 'T1' });
-  const b = hakenUmschalten(hakenUmschalten(a, 2027, 'sicherung', 'T2'), 2027, 'preise', 'T3');
+  const b = hakenUmschalten(hakenUmschalten(a, ID, 2027, 'sicherung', 'T2'), ID, 2027, 'preise', 'T3');
   assert.deepEqual(b.haken[2027], ['sicherung']);
-  assert.deepEqual(hakenUmschalten(b, 2028, 'preise').haken, { 2028: ['preise'] }, 'altes Jahr wird aufgeräumt');
-  assert.throws(() => hakenUmschalten(null, 2027, 'archiv'), /automatisch/);
-  const e = alsErledigt(b, 2027, 'T4');
-  assert.deepEqual(jahreswechselStand([e], 2027), { erledigt: true, haken: ['sicherung'] });
-  assert.deepEqual(jahreswechselStand([], 2027), { erledigt: false, haken: [] });
+  assert.deepEqual(hakenUmschalten(b, ID, 2028, 'preise').haken, { 2028: ['preise'] }, 'altes Jahr wird aufgeräumt');
+  const e = alsErledigt(b, ID, 2027, 'T4');
+  assert.deepEqual(listenStand([e], ID, 2027), { erledigt: true, haken: ['sicherung'] });
+  assert.deepEqual(listenStand([], ID, 2027), { erledigt: false, haken: [] });
 });
 
 test('D293: Check wieder öffnen', () => {
-  const alt = { id: 'jahreswechsel', erledigt: [2026, 2027], haken: { 2027: ['preise', 'sicherung'] }, geaendertAm: 'T1' };
-  const neu = wiederOeffnen(alt, 2027, 'T2');
-  assert.deepEqual(neu, { id: 'jahreswechsel', erledigt: [2026], haken: {}, geaendertAm: 'T2' }, 'andere Jahre bleiben');
-  assert.deepEqual(jahreswechselStand([neu], 2027), { erledigt: false, haken: [] });
+  const alt = { id: ID, erledigt: [2026, 2027], haken: { 2027: ['preise', 'sicherung'] }, geaendertAm: 'T1' };
+  const neu = wiederOeffnen(alt, ID, 2027, 'T2');
+  assert.deepEqual(neu, { id: ID, erledigt: [2026], haken: {}, geaendertAm: 'T2' }, 'andere Jahre bleiben');
+  assert.deepEqual(listenStand([neu], ID, 2027), { erledigt: false, haken: [] });
   assert.deepEqual(alt.erledigt, [2026, 2027], 'Original unverändert');
+});
+
+test('D294: Monatsabschluss – alter Datensatz ohne Haken, von der App Erledigtes bleibt automatisch', () => {
+  const alt = { id: 'abschluss', erledigt: ['2026-10', '2026-11'] };
+  const neu = hakenUmschalten(alt, 'abschluss', '2026-12', 'belege', 'T1');
+  assert.deepEqual(neu, { ...alt, haken: { '2026-12': ['belege'] }, geaendertAm: 'T1' });
+  const p = mitHaken([{ id: 'belege', ok: false }, { id: 'termine', ok: true }, { id: 'abgestimmt', ok: false }], ['belege', 'termine']);
+  assert.deepEqual(p, [{ id: 'belege', ok: true, vonHand: true }, { id: 'termine', ok: true }, { id: 'abgestimmt', ok: false }]);
 });
