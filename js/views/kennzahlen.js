@@ -74,20 +74,21 @@ export function warnZeilen(warnungen, p) {
 /**
  * D288: Alle Hinweise in einer Karte. In „Alle Konten“ offen, beim einzelnen Konto zugeklappt,
  * damit der Monat gleich zu sehen ist; die Wahl gilt, solange die App offen ist.
+ * fuss (D293): Zeile ganz unten, zählt nicht als Hinweis; mit ihr erscheint die Karte auch ohne Hinweise.
  */
 const todoOffen = { alle: true, konto: false };
-export function todoBereich(warnungen, hinweise, ansicht) {
+export function todoBereich(warnungen, hinweise, ansicht, fuss = null) {
   const zeilen = [...warnungen, ...hinweise.filter(Boolean)];
-  if (zeilen.length === 0) return null;
+  if (zeilen.length === 0 && !fuss) return null;
   const n = zeilen.length;
   return klappBereich({
     klasse: 'todo',
     titel: 'Zu erledigen',
     rechts: h('span', { class: 'klapp-wert-text' + (warnungen.length ? ' warn-text' : '') },
-      (warnungen.length ? '⚠ ' : '') + `${n} ${n === 1 ? 'Hinweis' : 'Hinweise'}`),
+      (warnungen.length ? '⚠ ' : '') + (n === 0 ? 'nichts offen' : `${n} ${n === 1 ? 'Hinweis' : 'Hinweise'}`)),
     offen: todoOffen[ansicht],
     beiWechsel: (o) => { todoOffen[ansicht] = o; },
-  }, ...zeilen);
+  }, ...zeilen, fuss);
 }
 
 /* ================= Umbuchungen ein-/ausblenden (D76 Handy, D78 auch am PC) ================= */

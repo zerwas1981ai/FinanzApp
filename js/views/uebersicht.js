@@ -25,7 +25,7 @@ import { umbuchungKnopf, kennzahlenBereich, erwartetBereich, erwartetGesamtBerei
 import { kontostandVerlauf } from '../dashboard.js';
 import { zeitleisteBereich, postenListe } from './zeitleiste.js';
 import { oeffnePostenDialog } from './posten-dialog.js';
-import { erkanntBereich, jahreswechselBereich, abgelehnteVorschlaege, hochMarke, preisBereich, abgelehntePreise, abschlussBereich, erledigteAbschluesse } from './erkennung.js';
+import { erkanntBereich, jahreswechselBereich, jahreswechselOeffnenKnopf, abgelehnteVorschlaege, hochMarke, preisBereich, abgelehntePreise, abschlussBereich, erledigteAbschluesse } from './erkennung.js';
 import { abschlussMonat, abschlussPruefung } from '../abschluss.js';
 import { wiederkehrendVorschlaege, ungewoehnlicheBuchungen, preisAenderungen } from '../erkennung.js';
 import { jahreswechselJahr, jahreswechselPruefung, jahreswechselStand } from '../jahreswechsel.js';
@@ -91,6 +91,13 @@ export async function zeigeUebersicht(container) {
   }
   const titel = h('h1', { class: 'seitentitel unsichtbar' }, 'Übersicht'); // sichtbar im Menü bzw. in der Kopfzeile (D289)
   const kennzahlen = kennzahlenBereich(prognose, heute, prognoseJahresende(zl, heute), kontostandVerlauf(zl, heute).tiefster);
+  // D239: Jahreswechsel-Check vom 15.12. bis 31.01. (enthält die Archiv-Erinnerung aus D185)
+  const wechselJahr = jahreswechselJahr(heute);
+  const wechselStand = jahreswechselStand(alleDaten.einstellungen, wechselJahr);
+  const jahreswechsel = !wechselJahr || wechselStand.erledigt ? null
+    : jahreswechselBereich(wechselJahr, jahreswechselPruefung(alleDaten, wechselJahr, heute, wechselStand.haken));
+  // D293: erledigt oder alles abgehakt → unten in der Karte wieder öffnen
+  const todoFuss = wechselJahr && !jahreswechsel ? jahreswechselOeffnenKnopf(wechselJahr) : null;
   // D288: alle Hinweise zusammen in der Karte „Zu erledigen“
   const zuErledigen = [
     hinweisBereich(hinweise, daten),
@@ -107,13 +114,7 @@ export async function zeigeUebersicht(container) {
         zaehler: { text: 'Erfassen …', beiKlick: (p) => ablesungDialog({ ...alleDaten, zaehler: p.offen }) },
       });
     })(),
-    // D239: Jahreswechsel-Check vom 15.12. bis 31.01. (enthält die Archiv-Erinnerung aus D185)
-    (() => {
-      const jahr = jahreswechselJahr(heute);
-      if (!jahr) return null;
-      const stand = jahreswechselStand(alleDaten.einstellungen, jahr);
-      return stand.erledigt ? null : jahreswechselBereich(jahr, jahreswechselPruefung(alleDaten, jahr, heute, stand.haken));
-    })(),
+    jahreswechsel, // D239
   ];
 
   // D266: bei jedem neuen Einstieg „Alle Konten“ (erster Umschalter); die Wahl gilt, solange man in der Übersicht bleibt
@@ -144,7 +145,7 @@ export async function zeigeUebersicht(container) {
           verlaufBereich(),
           zeitleisteBereich(zl.gesamt, ALLE, aendern)),
         h('div', { class: 'ue-spalte' },
-          todoBereich(warnZeilen(warnungen, prognose), zuErledigen, 'alle'),
+          todoBereich(warnZeilen(warnungen, prognose), zuErledigen, 'alle', todoFuss),
           erwartetGesamtBereich(prognose, alleDaten))));
     return;
   }
@@ -187,7 +188,7 @@ export async function zeigeUebersicht(container) {
         neu();
       }),
     }),
-    todoBereich(warnZeilen(warnungen, prognose), zuErledigen, 'konto'), // D288
+    todoBereich(warnZeilen(warnungen, prognose), zuErledigen, 'konto', todoFuss), // D288
     kontoAuswahl(aktive, konto, faelligJeKonto, waehle),
     // D246: Prognose Monatsende und niedrigster Stand für den gewählten Monat
     kontoKopf(konto, buchungen, abstimmungen,

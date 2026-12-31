@@ -96,6 +96,13 @@ export function hakenUmschalten(alt, neuesJahr, punkt, jetzt = new Date().toISOS
   return { ...basis, haken: { [neuesJahr]: neu }, geaendertAm: jetzt };
 }
 
+/** D293: Check wieder öffnen – „erledigt“ und die Hand-Haken dieses Jahres zurücknehmen, er beginnt von vorn */
+export function wiederOeffnen(alt, neuesJahr, jetzt = new Date().toISOString()) {
+  const basis = alt ?? { id: 'jahreswechsel', erledigt: [], haken: {} };
+  const { [neuesJahr]: _weg, ...haken } = basis.haken ?? {};
+  return { ...basis, erledigt: (basis.erledigt ?? []).filter((j) => j !== neuesJahr), haken, geaendertAm: jetzt };
+}
+
 /** Ganzen Check als erledigt markieren */
 export function alsErledigt(alt, neuesJahr, jetzt = new Date().toISOString()) {
   const basis = alt ?? { id: 'jahreswechsel', erledigt: [], haken: {} };

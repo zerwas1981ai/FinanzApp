@@ -1,7 +1,7 @@
 // Tests zu D239 (Jahreswechsel-Check) – nur erfundene Testdaten
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { jahreswechselJahr, jahreswechselPruefung, jahreswechselStand, hakenUmschalten, alsErledigt } from '../js/jahreswechsel.js';
+import { jahreswechselJahr, jahreswechselPruefung, jahreswechselStand, hakenUmschalten, alsErledigt, wiederOeffnen } from '../js/jahreswechsel.js';
 
 test('D239: Zeitfenster 15.12. bis 31.01.', () => {
   assert.equal(jahreswechselJahr('2026-12-14'), null);
@@ -52,4 +52,12 @@ test('D239: Haken und Erledigt speichern', () => {
   const e = alsErledigt(b, 2027, 'T4');
   assert.deepEqual(jahreswechselStand([e], 2027), { erledigt: true, haken: ['sicherung'] });
   assert.deepEqual(jahreswechselStand([], 2027), { erledigt: false, haken: [] });
+});
+
+test('D293: Check wieder öffnen', () => {
+  const alt = { id: 'jahreswechsel', erledigt: [2026, 2027], haken: { 2027: ['preise', 'sicherung'] }, geaendertAm: 'T1' };
+  const neu = wiederOeffnen(alt, 2027, 'T2');
+  assert.deepEqual(neu, { id: 'jahreswechsel', erledigt: [2026], haken: {}, geaendertAm: 'T2' }, 'andere Jahre bleiben');
+  assert.deepEqual(jahreswechselStand([neu], 2027), { erledigt: false, haken: [] });
+  assert.deepEqual(alt.erledigt, [2026, 2027], 'Original unverändert');
 });

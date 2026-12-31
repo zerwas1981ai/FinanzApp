@@ -2124,6 +2124,7 @@ li.wisch-aktiv.wisch-bereit::before { opacity: 1; }
 .todo .hinweiskarten { grid-template-columns: 1fr; }
 .todo .hinweiskarte + .hinweiskarte { border-top: 1px solid var(--rand); }
 .todo-text { margin: 0; font-size: .9rem; }
+.todo-fuss { margin: 0; padding: 10px 0; border-top: 1px solid var(--rand); }
 .todo > .klapp-inhalt { margin-bottom: -8px; }
 
 .todo .klapp-wert-text.warn-text { color: var(--warnung); }

@@ -127,7 +127,7 @@ Menü am PC ab 1024 px links, am Handy unten mit „+“ in der Mitte; Stammdate
 - Hinweise aus eigenen Buchungen, ohne KI: wiederkehrende Zahlungen erkennen (D182), ungewöhnlich hohe
   Ausgaben markieren (D183), Kategorie aus der Notiz vorschlagen (D184),
   Preisänderung erkennen (D203), Hilfe bei der Kontoabstimmung (D204), Monatsabschluss-Checkliste (D206, mit Zählerständen D238),
-  Jahreswechsel-Check 15.12.–31.01. mit Budgets, Kündigungsfristen, Preisen, Archiv und Sicherung (D239)
+  Jahreswechsel-Check 15.12.–31.01. mit Budgets, Kündigungsfristen, Preisen, Archiv und Sicherung (D239), nach „erledigt“ wieder zu öffnen (D293)
 - Kamera-Button für Belegfoto, Bilder beim Hochladen verkleinern
 - Automatisches Backup bei jedem Speichern (letzte 30 Stände), Export als
   CSV/Excel, kompletter Datenstand als Datei sichern und wiederherstellen (D178), wahlweise mit Passwort verschlüsselt (D212)

@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D292 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v184
+**Stand:** D293 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v185
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -66,7 +66,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Kürzel bis 10 Zeichen; Gruppenkopf ohne Anzahl; ▲/▼ vor den Beträgen (gleich ausgerichtet), Beträge ganz rechts (D281)
 - Restschuld und Belastung mit Minus in Ausgabenfarbe wie negative Kontostände; Guthaben positiv (D282); im Tilgungsplan auch Rate, Zins und Restschuld mit Minus (D283)
 
-**Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz (D182–D184); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239). KI bleibt außen vor.
+**Schlaue Hinweise ohne KI:** erkannte wiederkehrende Zahlungen, „↑ hoch“-Marke, Kategorie aus Notiz (D182–D184); Preisänderung, Abstimmhilfe, Monatsabschluss (D203, D204, D206); „↑ hoch“ per Antippen bestätigen (D186); Kategoriefarbe als schmaler Balken (D187); Zählerstände als Punkt im Monatsabschluss, der schon am Monatsletzten erscheint (D238); Jahreswechsel-Check 15.12.–31.01. (D239), wieder zu öffnen (D293). KI bleibt außen vor.
 
 **Datenstand:** Alte Schubladen (werden geleert): szenarien, sparziele, vorlagen.
 Sammlungen: konten, kategorien, buchungen, abstimmungen, budgets, wiederkehrend, hinweise, einstellungen, geplant,
@@ -3550,3 +3550,10 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - Am Verhalten der App ändert sich sonst nichts.
 - Vom Nutzer mit echten Daten geprüft und in Ordnung: Wischen (D200), Zurück-Taste (D176), Tempo, Auslagen/Aufrunden/Ausgleich
   auch zwischen zwei Geräten (D214–D216).
+
+## D293 – Jahreswechsel-Check wieder öffnen
+*Wunsch des Nutzers, 31.12.2026 (ergänzt D239): aus Versehen alles übersprungen*
+- Ist der Check erledigt oder ganz abgehakt, steht vom 15.12. bis 31.01. unten in „Zu erledigen“ die Zeile
+  „Jahreswechsel JJJJ ist erledigt. Wieder öffnen“. Sie zählt nicht als Hinweis; ohne Hinweise steht dort „nichts offen“.
+- „Wieder öffnen“ nimmt „erledigt“ und die beiden Hand-Haken (Preise, Sicherung) dieses Jahres zurück; der Check beginnt
+  von vorn. Die übrigen Punkte prüft die App ohnehin selbst. Gilt über Drive auf allen Geräten.

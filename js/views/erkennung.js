@@ -9,7 +9,7 @@ import { wiederkehrendDialog } from './annahmen.js';
 import { mitWertAenderung } from '../erkennung.js';
 import { annahmeTitel } from '../prognose.js';
 import { formatMonat } from '../format.js';
-import { hakenUmschalten, alsErledigt } from '../jahreswechsel.js';
+import { hakenUmschalten, alsErledigt, wiederOeffnen } from '../jahreswechsel.js';
 
 let erkanntOffen = false;
 let jahreswechselOffen = false;
@@ -159,6 +159,18 @@ export function abschlussBereich(monat, punkte, aktionen = {}) {
         !p.ok && aktionen[p.id] && [' ', h('button', { type: 'button', class: 'link-knopf klein', onclick: () => aktionen[p.id].beiKlick(p) }, aktionen[p.id].text)])))),
     h('div', { class: 'hinweis-aktionen' },
       h('button', { type: 'button', class: 'knopf', onclick: erledigt }, 'Als erledigt markieren'))));
+}
+
+/** D293: Knopf unten in „Zu erledigen“, solange der Jahreswechsel-Check erledigt oder ganz abgehakt ist */
+export function jahreswechselOeffnenKnopf(neuesJahr) {
+  const oeffne = async () => {
+    await db.speichere('einstellungen', wiederOeffnen(await db.hole('einstellungen', 'jahreswechsel'), neuesJahr));
+    jahreswechselOffen = true; // gleich aufgeklappt zeigen
+    toast(`Jahreswechsel ${neuesJahr} wieder geöffnet`);
+    datenGeaendert();
+  };
+  return h('p', { class: 'todo-fuss klein gedaempft' }, `Jahreswechsel ${neuesJahr} ist erledigt. `,
+    h('button', { type: 'button', class: 'link-knopf klein', onclick: oeffne }, 'Wieder öffnen'));
 }
 
 /**
