@@ -11,6 +11,19 @@ import { nachName, SEITE, zustand, ZEITRAEUME } from './auswertung-zustand.js';
 
 /* =========================== Filter =========================== */
 
+// D295: Sonderausgaben – eine Wahl für Dashboard, Liste, Analyse und Rückblick (steht im gemeinsamen Filter)
+const SONDER = [['alle', 'Mit Sonderausgaben'], ['ohne', 'Ohne Sonderausgaben'], ['nur', 'Nur Sonderausgaben']];
+export const sonderText = (wert) => SONDER.find(([w]) => w === wert)?.[1] ?? SONDER[0][1];
+
+/** Auswahlfeld für Dashboard und Rückblick; neu(): alles neu zeichnen, auch den Filterbereich */
+export function sonderWahl(neu, klasse = '') {
+  const wert = zustand.filter.sonder;
+  return h('select', {
+    class: `knopf sonder-wahl ${wert === 'alle' ? '' : 'aktiv'} ${klasse}`.replace(/\s+/g, ' ').trim(), 'aria-label': 'Sonderausgaben',
+    onchange: (e) => { zustand.filter.sonder = e.target.value; zustand.sichtbar = SEITE; neu(); },
+  }, SONDER.map(([w, text]) => h('option', { value: w, selected: w === wert }, text)));
+}
+
 const abweichend = (k) => JSON.stringify(zustand.filter[k]) !== JSON.stringify(STANDARD_FILTER[k]);
 const filterGeaendert = () => Object.keys(STANDARD_FILTER).some(abweichend);
 
@@ -33,6 +46,7 @@ function filterText({ konten, kategorien }) {
     namen(f.kontoIds, konten),
     namen(f.kategorieIds, kategorien),
     f.partner.map((p) => (p === OHNE_PARTNER ? 'Ohne Empfänger' : p)).join(', '),
+    f.sonder !== 'alle' && sonderText(f.sonder), // D295
     f.betragMin != null && `ab ${formatEuro(f.betragMin)}`,
     f.betragMax != null && `bis ${formatEuro(f.betragMax)}`,
   ].filter(Boolean).join(' · ');
@@ -223,6 +237,14 @@ export function filterBereich({ konten, kategorien, buchungen }, aktualisiere, n
     beiAenderung: (w) => setze('arten', w, true),
   });
 
+  const sonderAuswahl = mehrfachAuswahl({ // D295
+    optionen: SONDER.slice(1).map(([wert, text]) => ({ wert, text })),
+    gewaehlt: f.sonder === 'alle' ? [] : [f.sonder],
+    alleText: SONDER[0][1],
+    einzeln: true,
+    beiAenderung: (w) => setze('sonder', w[0] ?? 'alle'),
+  });
+
   const katOptionen = ['einnahme', 'ausgabe'].flatMap((art) => kategorien
     .filter((k) => !k.elternId && k.art === art)
     .sort(nachName)
@@ -343,6 +365,7 @@ export function filterBereich({ konten, kategorien, buchungen }, aktualisiere, n
       feld('Art', artAuswahl),
       feld('Kategorie', kategorieAuswahl),
       feld('Empfänger/Absender', partnerAuswahl),
+      feld('Sonderausgaben', sonderAuswahl),
     ),
   );
   zeigeStand();

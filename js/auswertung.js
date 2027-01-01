@@ -26,7 +26,11 @@ export const STANDARD_FILTER = Object.freeze({
   betragMax: null, // Cent
   suche: '',
   ohneBeleg: false,
+  sonder: 'alle', // Sonderausgaben (D295): alle | ohne | nur
 });
+
+/** D295: Passt eine Buchung (oder ein Prognose-Posten) zur Wahl „mit / ohne / nur Sonderausgaben“? */
+export const passtSonder = (b, sonder) => (sonder === 'nur' ? Boolean(b.sonderausgabe) : sonder === 'ohne' ? !b.sonderausgabe : true);
 
 /** Filterwert für "Buchungen ohne Empfänger/Absender" */
 export const OHNE_PARTNER = '__ohne';
@@ -133,6 +137,7 @@ export function filtere(buchungen, filter, { kategorien = [], konten = [], heute
     if (b.datum > heute) continue;
     if (arten.size && !arten.has(b.art)) continue;
     if (status.size && !status.has(b.status)) continue;
+    if (!passtSonder(b, filter.sonder)) continue; // D295
     if (filter.betragMin != null && b.betragCent < filter.betragMin) continue;
     if (filter.betragMax != null && b.betragCent > filter.betragMax) continue;
     if (filter.ohneBeleg && (b.belege?.length || teileMitBeleg.has(b.aufteilungId))) continue;
@@ -506,10 +511,11 @@ export function ausgabenVerlauf({ istEintraege, zl, buchungen, kategorien, filte
     for (const b of buchungen) {
       if (!istAktiv(b) || b.art !== 'ausgabe' || b.datum.slice(0, 7) !== aktuellerMonat || b.datum > ende) continue;
       if (!(b.status === 'vorgemerkt' || b.datum > heute)) continue;
+      if (!passtSonder(b, filter.sonder)) continue; // D295
       if (passtKonto(b.kontoId) && passtKat(hauptVon(b.kategorieId), b.kategorieId)) summe += zaehltCent(b); // D214
     }
     for (const [kontoId, kd] of zl.start.jeKonto) {
-      if (!passtKonto(kontoId)) continue;
+      if (!passtKonto(kontoId) || filter.sonder === 'nur') continue; // D295: Termine und Budgets sind keine Sonderausgaben
       for (const t of kd.termine) {
         const w = t.wiederkehrend;
         if (w.art === 'ausgabe' && t.wirkung < 0 && passtKat(hauptVon(w.kategorieId), w.kategorieId)) summe -= t.wirkung;
@@ -522,7 +528,7 @@ export function ausgabenVerlauf({ istEintraege, zl, buchungen, kategorien, filte
       if (!passtKonto(kontoId)) continue;
       for (const z of zeilen) {
         let s = 0;
-        for (const p of z.posten) if (p.wirkung < 0 && !p.umbuchung && passtKat(p.hauptId, p.unterId)) s -= p.wirkung;
+        for (const p of z.posten) if (p.wirkung < 0 && !p.umbuchung && passtKat(p.hauptId, p.unterId) && passtSonder(p, filter.sonder)) s -= p.wirkung;
         erwartet.set(z.monat, (erwartet.get(z.monat) ?? 0) + s);
       }
     }

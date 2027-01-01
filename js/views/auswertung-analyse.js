@@ -330,7 +330,7 @@ function kategorieBereich(eintraege, daten, monate, heute, neu, erster) {
   // Ist vs. Budget (nur Ausgaben, nur mit abgeschlossenen Monaten); D217: als „+12 %“ hinter dem Ø in derselben
   // Zeile, ohne Warnfarbe – der Budgetbetrag steht im Tooltip
   const budgetAbw = new Map();
-  if (art === 'ausgabe' && mitSchnitt) {
+  if (art === 'ausgabe' && mitSchnitt && zustand.filter.sonder !== 'nur') { // D295: nur Sonderausgaben gegen das ganze Budget wäre irreführend
     // D262: Ausgaben, die nicht gegen das Budget zählen, bleiben beim Vergleich mit dem Budget außen vor
     const mitBudget = new Map(summenJeKategorie(eintraege.filter((e) => !e.buchung.ohneBudget), kategorien, art, schnittMonate)
       .map((g) => [g.id, g.schnitt]));

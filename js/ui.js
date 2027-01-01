@@ -341,6 +341,11 @@ export function auslageMarke(b) {
   return null;
 }
 
+/** D295: Kennzeichnung einer Sonderausgabe (oder null) */
+export function sonderMarke(b) {
+  return b.sonderausgabe ? h('span', { class: 'marke', title: 'Sonderausgabe – in den Auswertungen mit, ohne oder einzeln wählbar' }, 'Sonder') : null;
+}
+
 /** D155: kleiner Farbpunkt einer Kategorie (hex oder null = kein Punkt) */
 export function katPunkt(hex, titel = null) {
   return hex ? h('span', { class: 'kat-punkt', style: `--kat-farbe:${hex}`, title: titel, 'aria-hidden': 'true' }) : null;

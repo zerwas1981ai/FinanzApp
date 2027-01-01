@@ -365,7 +365,7 @@ export async function ladeTestdaten() {
   if (reise) {
     projektBuchungen.push(...baueBuchungen({
       art: 'ausgabe', betragCent: 64000, datum: heute, kontoId: kredit.id, kategorieId: reise,
-      notiz: 'Flüge', partner: 'Fluglinie Beispiel', status: 'gebucht', projektId: urlaub.id,
+      notiz: 'Flüge', partner: 'Fluglinie Beispiel', status: 'gebucht', projektId: urlaub.id, sonderausgabe: true,
     }, { konten: neueKonten }));
   }
   await db.speichere('buchungen', projektBuchungen.map((b) => ({ ...b, testdaten: true })));

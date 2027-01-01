@@ -170,7 +170,7 @@ test('Eingaben prüfen und Datensatz bauen', () => {
 });
 
 test('Migration auf Version 31 legt die Sammlung „finanzierungen“ an; 32 ergänzt gruppe, Entgelt und Zulage', () => {
-  assert.equal(DATENMODELL_VERSION, 36);
+  assert.equal(DATENMODELL_VERSION, 37);
   const { daten } = migriereDaten({ version: 30, buchungen: [] });
   assert.deepEqual(daten.finanzierungen, []);
   const { daten: d32 } = migriereDaten({ version: 31, finanzierungen: [{ id: 'f', art: 'annuitaet', name: 'K' }] });

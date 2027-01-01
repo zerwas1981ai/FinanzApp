@@ -4,7 +4,7 @@
 import { h } from '../dom.js';
 import * as db from '../db.js';
 import { formatEuro, formatDatum, heuteIso, monatLang } from '../format.js';
-import { herunterladen, toast, katPunkt, kontoEtikett, auslageMarke, wahlVon, merkeWahl, merkeScroll } from '../ui.js';
+import { herunterladen, toast, katPunkt, kontoEtikett, auslageMarke, sonderMarke, wahlVon, merkeWahl, merkeScroll } from '../ui.js';
 import { farbenZuordnung, farbeVon } from '../farben.js';
 import { rueckblickBereich } from './rueckblick.js';
 import { ungewoehnlicheBuchungen } from '../erkennung.js';
@@ -21,7 +21,7 @@ import { eintraegeZusammenfassen } from '../buchungen.js';
 import { teileKategorien, teileListe, teileMarke } from './teile-anzeige.js';
 import { umbuchungKnopf } from './kennzahlen.js';
 import { SEITE, zustand, zeigeJahr } from './auswertung-zustand.js';
-import { filterBereich } from './auswertung-filter.js';
+import { filterBereich, sonderText } from './auswertung-filter.js';
 import { analyse } from './auswertung-analyse.js';
 import { dashboard } from './dashboard.js';
 import { kategorieAendern, kontoAendern, inDenPapierkorb } from './auswahl-aendern.js';
@@ -144,9 +144,10 @@ function zeigeErgebnis(seite, daten) {
   if (zustand.modus === 'dashboard') {
     const inhalt = dashboard(daten, heute, {
       neu: () => zeigeErgebnis(seite, daten),
+      neuZeichnen, // D295: auch den Filterbereich, er zeigt dieselbe Wahl
       springe: (modus) => { merkeWahl('ansicht-auswertungen', modus); neuZeichnen().then(() => window.scrollTo(0, 0)); },
     });
-    zeigeKopf(() => drucke('Dashboard', monatLang(zustand.dashMonat ?? heute.slice(0, 7)), 'druck-dashboard', inhalt));
+    zeigeKopf(() => drucke('Dashboard', [monatLang(zustand.dashMonat ?? heute.slice(0, 7)), zustand.filter.sonder !== 'alle' && `– ${sonderText(zustand.filter.sonder)}`].filter(Boolean).join(' '), 'druck-dashboard', inhalt));
     ziel.replaceChildren(inhalt);
     return;
   }
@@ -155,7 +156,7 @@ function zeigeErgebnis(seite, daten) {
   if (zustand.modus === 'rueckblick') {
     zeigeKopf();
     ziel.replaceChildren();
-    rueckblickBereich(daten).then((bereich) => {
+    rueckblickBereich(daten, neuZeichnen).then((bereich) => {
       if (zustand.modus !== 'rueckblick' || !ziel.isConnected) return; // inzwischen umgeschaltet
       ziel.replaceChildren(bereich);
     });
@@ -180,7 +181,7 @@ function zeigeErgebnis(seite, daten) {
   const inhalt = zustand.modus === 'liste'
     ? liste(eintraege, daten, () => zeigeErgebnis(seite, daten))
     : analyse(eintraege, daten, heute, () => zeigeErgebnis(seite, daten));
-  zeigeKopf(zustand.modus === 'analyse' && (() => drucke('Analyse', null, '', karte, inhalt)));
+  zeigeKopf(zustand.modus === 'analyse' && (() => drucke('Analyse', zustand.filter.sonder === 'alle' ? null : `– ${sonderText(zustand.filter.sonder)}`, '', karte, inhalt)));
   ziel.replaceChildren(karte, inhalt);
 }
 
@@ -393,6 +394,7 @@ function liste(eintraege, daten, neu) {
         // D141: keine v-Spalte hier – „Alle Buchungen“ zeigt nur gebuchte Buchungen (D120)
         b.status === 'vorgemerkt' && h('span', { class: 'marke marke-vorgemerkt' }, 'vorgemerkt'),
         auslageMarke(b), // D214
+        sonderMarke(b), // D295
         teileMarke(b), // D263
         hochMarke(b, ungewoehnlich.get(b.id)), // D186: antippen = bestätigen
         b.archivJahr && h('span', { class: 'marke' }, 'Archiv')),

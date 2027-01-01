@@ -38,6 +38,7 @@ function kopieren(b, alle) {
     kategorieId: q.art === 'umbuchung' ? undefined : q.kategorieId ?? undefined,
     partner: q.partner ?? '', notiz: q.notiz ?? '', projektId: q.projektId ?? null,
     relevant: Boolean(q.relevant), relevantGruppe: q.relevantGruppe ?? '', vertragId: q.vertragId ?? null,
+    sonderausgabe: Boolean(q.sonderausgabe), // D295
     datum: heuteIso(), titel: 'Kopie der Buchung',
   });
 }

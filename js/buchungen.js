@@ -26,6 +26,7 @@
 //   ohneBudget,             // ab Version 29 (D262), nur Ausgaben: verbraucht kein Budget (Schalter der wiederkehrenden Ausgabe)
 //   aufteilungId, teilNr,   // ab Version 30 (D263), nur Ausgaben: aufgeteilte Buchung – gemeinsame ID aller Teile und
 //                           // Nummer des Teils (0 = Hauptteil mit dem Rest und den Belegen), sonst null
+//   sonderausgabe,          // ab Version 37 (D295), nur Ausgaben: außer der Reihe – in den Auswertungen mit/ohne/nur wählbar
 //   erstelltAm, geaendertAm, testdaten?
 // }
 
@@ -101,6 +102,8 @@ export function baueBuchungen(eingabe, { konten, bestehende = [], jetzt = new Da
     relevant: art === 'ausgabe' && (eingabe.relevant === undefined ? Boolean(bestehende[0]?.relevant) : Boolean(eingabe.relevant)),
     relevantGruppe: art !== 'ausgabe' ? ''
       : normGruppe(eingabe.relevantGruppe === undefined ? bestehende[0]?.relevantGruppe : eingabe.relevantGruppe),
+    // D295: Sonderausgabe (nur Ausgaben, gilt bei aufgeteilten für alle Teile); undefined = unverändert
+    sonderausgabe: art === 'ausgabe' && Boolean(eingabe.sonderausgabe === undefined ? bestehende[0]?.sonderausgabe : eingabe.sonderausgabe),
     // Vertrag (Datenversion 18, D148): undefined = unverändert, '' oder null = keiner
     vertragId: eingabe.vertragId === undefined ? bestehende[0]?.vertragId ?? null : eingabe.vertragId || null,
     // D214: Auslage (nur Ausgaben) bzw. Rückzahlung (nur Einnahmen); undefined = unverändert

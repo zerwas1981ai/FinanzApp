@@ -9,7 +9,7 @@ import { budgetBuchungen } from './budgets.js';
 import {
   ausgabenJeKontoUndKategorie, budgetFuerMonat, budgetPaare, budgetSchluessel, monatsende, plusMonate, wirksam, zeitAnteil,
 } from './prognose.js';
-import { ausgabenVerlauf, ersterErfassterTag, partnerSchluessel, STANDARD_FILTER } from './auswertung.js';
+import { ausgabenVerlauf, ersterErfassterTag, partnerSchluessel, passtSonder, STANDARD_FILTER } from './auswertung.js';
 
 const monatVon = (z) => `${z.jahr}-${String(z.monat).padStart(2, '0')}`;
 
@@ -23,9 +23,10 @@ export function ersterMonat(buchungen, heute, kontoId = null) {
 /**
  * Alles für das Dashboard eines Monats.
  * buchungen: alle (auch aus Archiven), hauptBuchungen: ohne Archiv (Grundlage der Prognose), budgets: alle,
- * zl: Zeitleiste ab heute, monat: "JJJJ-MM" (höchstens der laufende), kontoId: null = alle Konten.
+ * zl: Zeitleiste ab heute, monat: "JJJJ-MM" (höchstens der laufende), kontoId: null = alle Konten,
+ * sonder: 'alle' | 'ohne' | 'nur' Sonderausgaben (D295) – Budgets und Kontostand rechnen immer mit allen Buchungen.
  */
-export function dashboardWerte({ buchungen, hauptBuchungen, kategorien, budgets = [], zl, monat, heute, kontoId = null }) {
+export function dashboardWerte({ buchungen, hauptBuchungen, kategorien, budgets = [], zl, monat, heute, kontoId = null, sonder = 'alle' }) {
   const aktuellerMonat = heute.slice(0, 7);
   const aktuell = monat === aktuellerMonat;
   const vormonat = plusMonate(monat, -1);
@@ -36,7 +37,7 @@ export function dashboardWerte({ buchungen, hauptBuchungen, kategorien, budgets 
   const passtKonto = (id) => !kontoId || id === kontoId;
 
   const gebucht = buchungen.filter((b) => istAktiv(b) && b.status === 'gebucht' && b.art !== 'umbuchung'
-    && b.datum <= heute && passtKonto(b.kontoId) && zaehltCent(b) > 0);
+    && b.datum <= heute && passtKonto(b.kontoId) && zaehltCent(b) > 0 && passtSonder(b, sonder));
   const tagVon = (b) => Number(b.datum.slice(8, 10));
   const summe = (liste) => liste.reduce((s, b) => s + zaehltCent(b), 0);
   const im = (m, art, tag = 31) => gebucht.filter((b) => b.art === art && b.datum.slice(0, 7) === m && tagVon(b) <= tag);
@@ -47,11 +48,11 @@ export function dashboardWerte({ buchungen, hauptBuchungen, kategorien, budgets 
   const ausgaben = summe(jetztListe);
   const einnahmen = summe(im(monat, 'einnahme'));
 
-  const monate = monatsVergleich({ gebucht, hauptBuchungen, kategorien, zl, heute, kontoId, erster });
+  const monate = monatsVergleich({ gebucht, hauptBuchungen, kategorien, zl, heute, kontoId, erster, sonder });
   const laufend = monate.find((z) => z.aktuell);
 
   return {
-    monat, vormonat, aktuell, bisTag, mitVormonat,
+    monat, vormonat, aktuell, bisTag, mitVormonat, sonder,
     ausgaben,
     einnahmen,
     vorAusgaben: mitVormonat ? summe(vorBisListe) : null,
@@ -87,19 +88,20 @@ export function zusammengezaehlt(ausgaben, tage) {
 }
 
 /** Einnahmen und Ausgaben je Monat: letzte 6, laufender und nächste 6 (Ausgaben wie im Diagramm der Analyse, D126) */
-function monatsVergleich({ gebucht, hauptBuchungen, kategorien, zl, heute, kontoId, erster }) {
+function monatsVergleich({ gebucht, hauptBuchungen, kategorien, zl, heute, kontoId, erster, sonder }) {
   const aktuell = heute.slice(0, 7);
   const kontoIds = kontoId ? [kontoId] : [];
   const verlauf = ausgabenVerlauf({
     istEintraege: gebucht.map((buchung) => ({ buchung })), zl, buchungen: hauptBuchungen, kategorien, heute, erster,
-    filter: { ...STANDARD_FILTER, kontoIds },
+    filter: { ...STANDARD_FILTER, kontoIds, sonder },
   });
   const passt = (id) => !kontoId || id === kontoId;
   const ein = new Map();
   for (const b of gebucht) if (b.art === 'einnahme') ein.set(b.datum.slice(0, 7), (ein.get(b.datum.slice(0, 7)) ?? 0) + zaehltCent(b));
 
   const erwartet = new Map();
-  const dazu = (m, cent) => erwartet.set(m, (erwartet.get(m) ?? 0) + cent);
+  // D295: Bei „nur Sonderausgaben“ gibt es keine Einnahmen, auch keine erwarteten
+  const dazu = (m, cent) => sonder !== 'nur' && erwartet.set(m, (erwartet.get(m) ?? 0) + cent);
   for (const b of hauptBuchungen) {
     if (istAktiv(b) && b.art === 'einnahme' && b.datum.slice(0, 7) === aktuell && passt(b.kontoId)
       && (b.status === 'vorgemerkt' || b.datum > heute)) dazu(aktuell, zaehltCent(b));

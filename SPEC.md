@@ -9,7 +9,9 @@ Details zu Datenmodell, Oberfläche und Rechenlogik (aus CLAUDE.md verschoben). 
   verschiebbar, D93; Unterkategorien zusammenführbar, D210)
 - Buchung: Datum, Betrag, Art (Einnahme/Ausgabe), Konto, Empfänger/Absender
   (optional), Unterkategorie, Notiz, Projekt (optional), Belege (mehrere
-  möglich, PDF/JPG), Status, Auslage bzw. Rückzahlung (D214)
+  möglich, PDF/JPG), Status, Auslage bzw. Rückzahlung (D214), Sonderausgabe (D295)
+- Sonderausgabe (D295): Häkchen an einer Ausgabe (außer der Reihe). Dashboard, Liste, Analyse und Rückblick zeigen wahlweise
+  mit, ohne oder nur Sonderausgaben; Budgets, Kontostand und Prognose rechnen immer mit allen Buchungen.
 - Aufgeteilte Ausgabe (D263): ein Datensatz je Teil (gemeinsame aufteilungId, teilNr 0 = Hauptteil mit Rest und Belegen);
   in Listen eine Zeile mit ✂, in Auswertungen und Budgets zählt jeder Teil in seiner Kategorie
 - Umbuchung: zwei verknüpfte Buchungen (Abgang Konto A, Zugang Konto B).

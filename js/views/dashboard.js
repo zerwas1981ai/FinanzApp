@@ -10,6 +10,7 @@ import { sortiereKonten } from '../konten.js';
 import { dashboardWerte, ersterMonat } from '../dashboard.js';
 import { oeffneBuchungsdialog } from './buchung-dialog.js';
 import { SEITE, zustand } from './auswertung-zustand.js';
+import { sonderWahl } from './auswertung-filter.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const monatsname = (m) => monatLang(m).split(' ')[0];
@@ -23,9 +24,10 @@ const zahl = (cent) => (cent / 100).toLocaleString('de-DE', { maximumFractionDig
 
 /**
  * neu(): Dashboard neu zeichnen (anderer Monat/Konto); springe(modus): in eine andere Ansicht wechseln,
- * nachdem der Filter gesetzt wurde.
+ * nachdem der Filter gesetzt wurde; neuZeichnen(): ganze Seite samt Filterbereich (Wahl der Sonderausgaben, D295).
  */
-export function dashboard(daten, heute, { neu, springe }) {
+export function dashboard(daten, heute, { neu, neuZeichnen, springe }) {
+  const { sonder } = zustand.filter;
   const konten = sortiereKonten(daten.konten.filter((k) => !k.archiviert));
   if (!konten.some((k) => k.id === zustand.dashKonto)) zustand.dashKonto = null;
   const kontoId = zustand.dashKonto;
@@ -38,7 +40,7 @@ export function dashboard(daten, heute, { neu, springe }) {
   }
 
   const zl = zeitleiste(nurWirksam({ ...daten, buchungen: daten.hauptBuchungen }), heute, plusMonate(aktuellerMonat, 12));
-  const w = dashboardWerte({ ...daten, zl, monat, heute, kontoId });
+  const w = dashboardWerte({ ...daten, zl, monat, heute, kontoId, sonder });
 
   const wechsle = (m) => { zustand.dashMonat = m === aktuellerMonat ? null : m; neu(); };
   const pfeil = (text, name, ziel, aus) => h('button', {
@@ -49,10 +51,10 @@ export function dashboard(daten, heute, { neu, springe }) {
   }, h('option', { value: '' }, 'Alle Konten'), konten.map((k) => h('option', { value: k.id, selected: k.id === kontoId }, k.name)));
 
   /** Liste oder Analyse mit genau diesem Monat, Konto und dieser Kategorie öffnen */
-  const zeige = (modus, kategorieId, { konto = kontoId, zeitraum = null } = {}) => {
+  const zeige = (modus, kategorieId, { konto = kontoId, zeitraum = null, sonderausgaben = sonder } = {}) => {
     zustand.filter = {
       ...STANDARD_FILTER, zeitraum: 'eigen', von: zeitraum?.von ?? `${monat}-01`, bis: zeitraum?.bis ?? monatsende(`${monat}-01`),
-      kontoIds: konto ? [konto] : [], kategorieIds: kategorieId ? [kategorieId] : [],
+      kontoIds: konto ? [konto] : [], kategorieIds: kategorieId ? [kategorieId] : [], sonder: sonderausgaben,
     };
     zustand.sichtbar = SEITE;
     zustand.vorMonatswahl = null;
@@ -65,7 +67,11 @@ export function dashboard(daten, heute, { neu, springe }) {
         pfeil('‹', 'Vorheriger Monat', plusMonate(monat, -1), monat <= erster),
         h('strong', { 'aria-live': 'polite' }, monatLang(monat)),
         pfeil('›', 'Nächster Monat', plusMonate(monat, 1), monat >= aktuellerMonat)),
-      kontoWahl),
+      kontoWahl,
+      sonderWahl(neuZeichnen, 'db-sonder')),
+    sonder !== 'alle' && h('p', { class: 'hinweis' }, sonder === 'ohne'
+      ? 'Ohne Sonderausgaben. Budgets und Kontostand rechnen weiter mit allen Buchungen.'
+      : 'Nur Sonderausgaben. Budgets und Kontostand rechnen weiter mit allen Buchungen.'),
     kacheln(w),
     h('div', { class: 'db-raster' },
       auffaelligKarte(w, zl, daten, kontoId, zeige),
@@ -96,10 +102,11 @@ function kacheln(w) {
   const [eText, eKlasse] = gegen(w.einnahmen, w.vorEinnahmen, false);
   const offen = [w.nochAusgaben > 0 && `${formatEuro(w.nochAusgaben)} Ausgaben`, w.nochEinnahmen > 0 && `${formatEuro(w.nochEinnahmen)} Einnahmen`].filter(Boolean);
   const t = w.tiefster;
-  return h('div', { class: 'db-kacheln' },
+  const nurSonder = w.sonder === 'nur'; // D295: dann gibt es keine Einnahmen und keinen sinnvollen Saldo
+  return h('div', { class: 'db-kacheln' + (nurSonder ? ' zwei' : '') },
     kachel(w.aktuell ? 'Ausgaben bis heute' : 'Ausgaben', w.ausgaben, aText, '', aKlasse),
-    kachel(w.aktuell ? 'Einnahmen bis heute' : 'Einnahmen', w.einnahmen, eText, '', eKlasse),
-    kachel(w.aktuell ? 'Saldo am Monatsende' : 'Saldo', w.saldo,
+    !nurSonder && kachel(w.aktuell ? 'Einnahmen bis heute' : 'Einnahmen', w.einnahmen, eText, '', eKlasse),
+    !nurSonder && kachel(w.aktuell ? 'Saldo am Monatsende' : 'Saldo', w.saldo,
       w.aktuell ? (offen.length ? `erwartet, noch ${offen.join(' und ')}` : 'nichts mehr erwartet') : 'Einnahmen minus Ausgaben', w.saldo < 0 ? 'negativ' : w.saldo > 0 ? 'plus' : ''),
     kachel('Tiefster Kontostand', t.stand, `${t.monat ? `Ende ${monatLang(t.monat)}, erwartet` : 'heute'}`, t.stand < 0 ? 'negativ' : ''));
 }
@@ -125,18 +132,19 @@ const achse = (werte) => h('div', { class: 'db-achse', 'aria-hidden': 'true' }, 
 const gitter = (werte) => h('div', { class: 'db-gitter', 'aria-hidden': 'true' }, werte.map(({ cent, oben }) => h('span', { class: cent === 0 ? 'null' : null, style: `top:${oben}%` })));
 
 function monateKarte(w) {
+  const nurSonder = w.sonder === 'nur'; // D295
   const max = obergrenze(Math.max(1, ...w.monate.flatMap((z) => [z.einnahmen + z.einnahmenErwartet, z.ausgaben + z.ausgabenErwartet])));
   const linien = [1, 0.5, 0].map((t) => ({ cent: max * t, oben: (1 - t) * 100 }));
-  const texte = w.monate.map((z) => `${monatKurz(z.monat)}: ${formatEuro(z.einnahmen + z.einnahmenErwartet)} rein, ${formatEuro(z.ausgaben + z.ausgabenErwartet)} raus`
+  const texte = w.monate.map((z) => `${monatKurz(z.monat)}: ${nurSonder ? '' : `${formatEuro(z.einnahmen + z.einnahmenErwartet)} rein, `}${formatEuro(z.ausgaben + z.ausgabenErwartet)} raus`
     + (z.zukunft || z.aktuell ? ' (erwartet)' : ''));
   const start = Math.max(0, w.monate.findIndex((z) => z.monat === w.monat));
   const { zeile, verbinde } = ablesung(texte, start);
   const balken = (art, ist, erwartet) => h('span', { class: `db-balken ${art}`, style: `height:${((ist + erwartet) / max) * 100}%` },
     erwartet > 0 && h('span', { class: 'db-erw', style: `flex:${erwartet}` }),
     ist > 0 && h('span', { style: `flex:${ist}` }));
-  return karte('breit', 'Einnahmen und Ausgaben', 'je Monat, ohne Umbuchungen',
+  return karte('breit', nurSonder ? 'Sonderausgaben' : 'Einnahmen und Ausgaben', 'je Monat, ohne Umbuchungen',
     h('div', { class: 'legende' },
-      h('span', {}, h('span', { class: 'legende-punkt db-ein' }), 'Einnahmen'),
+      !nurSonder && h('span', {}, h('span', { class: 'legende-punkt db-ein' }), 'Einnahmen'),
       h('span', {}, h('span', { class: 'legende-punkt db-aus' }), 'Ausgaben'),
       h('span', { class: 'klein' }, 'blass = erwartet')),
     zeile,
@@ -144,7 +152,7 @@ function monateKarte(w) {
       h('div', { class: 'db-flaeche' },
         h('div', { class: 'db-plot' }, gitter(linien),
           h('div', { class: 'db-spalten' }, w.monate.map((z, i) => verbinde(h('button', { type: 'button', class: 'db-spalte', 'aria-label': texte[i] },
-            balken('db-ein', z.einnahmen, z.einnahmenErwartet), balken('db-aus', z.ausgaben, z.ausgabenErwartet)), i)))),
+            !nurSonder && balken('db-ein', z.einnahmen, z.einnahmenErwartet), balken('db-aus', z.ausgaben, z.ausgabenErwartet)), i)))),
         h('div', { class: 'db-x db-x-spalten', 'aria-hidden': 'true' }, w.monate.map((z) => h('span', { class: z.monat === w.monat ? 'jetzt' : null }, monatKurz(z.monat).slice(0, 3)))))));
 }
 
@@ -264,7 +272,7 @@ function budgetKarte(w, daten, zeige) {
         const rest = b.budget - b.ist;
         const eng = !ueber && b.offen > rest;
         const anteil = Math.min(1, Math.max(0, b.ist / b.budget));
-        return h('li', {}, h('button', { type: 'button', title: 'Buchungen ansehen', onclick: () => zeige('liste', b.id, { konto: b.kontoId, zeitraum: b.zeitraum }) },
+        return h('li', {}, h('button', { type: 'button', title: 'Buchungen ansehen', onclick: () => zeige('liste', b.id, { konto: b.kontoId, zeitraum: b.zeitraum, sonderausgaben: 'alle' }) },
           h('span', { class: 'db-budget-kopf' },
             h('span', { class: 'db-budget-name' }, b.name, mehrere && h('span', { class: 'klein' }, ` ${konto.get(b.kontoId)?.name ?? ''}`)),
             h('span', { class: 'betrag' }, formatEuro(b.ist), h('span', { class: 'klein' }, ` von ${formatEuro(b.budget)}`))),
@@ -292,7 +300,7 @@ function auffaelligKarte(w, zl, daten, kontoId, zeige) {
       warnung: true,
       titel: ueber.length === 1 ? `Budget ${ueber[0].name} überschritten` : `${ueber.length} Budgets überschritten`,
       text: ueber.length === 1 ? `${formatEuro(ueber[0].ist)} von ${formatEuro(ueber[0].budget)}` : ueber.map((b) => b.name).join(', '),
-      klick: () => zeige('liste', ueber[0].id, { konto: ueber[0].kontoId, zeitraum: ueber[0].zeitraum }),
+      klick: () => zeige('liste', ueber[0].id, { konto: ueber[0].kontoId, zeitraum: ueber[0].zeitraum, sonderausgaben: 'alle' }),
     },
     groesste && {
       titel: 'Größte Ausgabe außer der Reihe',

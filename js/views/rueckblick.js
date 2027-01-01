@@ -8,6 +8,8 @@ import { katPunkt, dialog, toast, herunterladen } from '../ui.js';
 import { buchungenAlsCsv, exportName, dateiTeil } from '../export.js';
 import { monatsRueckblick, jahresRueckblick, waehlbareZeitraeume, plusMonat, trendPfeil, kategorieBuchungen } from '../rueckblick.js';
 import { oeffneBuchungsdialog } from './buchung-dialog.js';
+import { zustand as auswertung } from './auswertung-zustand.js';
+import { sonderText, sonderWahl } from './auswertung-filter.js';
 import { farbenZuordnung } from '../farben.js';
 import { zaehltCent } from '../rechnen.js';
 import * as db from '../db.js';
@@ -65,6 +67,7 @@ export function rueckblickInhalt(rb, daten, notizen = [], beiKlick = null) {
   };
   const mitSchnitt = (zellen, schnittZelle, diffZelle) => (sn ? [...zellen, schnittZelle, diffZelle] : [...zellen, diffZelle]);
 
+  const nurSonder = rb.sonder === 'nur'; // D295: dann gibt es nur Ausgaben, keine Einnahmen, Saldo und Sparquote
   const kennzahlen = tabelle(mitSchnitt(['', ...rb.spalten], schnittKopf(), diffKopf), [
     { zellen: mitSchnitt(['Einnahmen', ...p.map((x) => formatEuro(x.einnahmen))], sn && formatEuro(sn.einnahmen), diff(jetzt.einnahmen - vorher.einnahmen, true)) },
     { zellen: mitSchnitt(['Ausgaben', ...p.map((x, i) => (i === p.length - 1 ? mitPfeil(formatEuro(x.ausgaben), x.ausgaben, sn?.ausgaben) : formatEuro(x.ausgaben)))],
@@ -72,7 +75,7 @@ export function rueckblickInhalt(rb, daten, notizen = [], beiKlick = null) {
     { klasse: 'rb-summe', zellen: mitSchnitt(['Saldo', ...p.map((x) => h('span', { class: x.saldo < 0 ? 'negativ' : null }, mitVorzeichen(x.saldo)))],
       sn && mitVorzeichen(sn.saldo), diff(jetzt.saldo - vorher.saldo, true)) },
     { zellen: mitSchnitt(['Sparquote', ...p.map((x) => quoteText(x.sparquote))], sn && quoteText(sn.sparquote), quoteDiff) },
-  ]);
+  ].filter((z) => !nurSonder || z.zellen[0] === 'Ausgaben'));
 
   // D242: Kategorie antippen = Buchungen aller gezeigten Zeiträume; Monatswert antippen = Buchungen dieses Zeitraums
   const zeitraum = (x) => [x.von, x.bis];
@@ -91,8 +94,8 @@ export function rueckblickInhalt(rb, daten, notizen = [], beiKlick = null) {
     })))
     : h('p', { class: 'leer' }, 'Keine Ausgaben.');
 
-  const monatsTabelle = rb.monate && tabelle(['Monat', 'Einnahmen', 'Ausgaben', 'Saldo'], rb.monate.map((m) => ({
-    zellen: [monatKurz(m.schluessel), formatEuro(m.einnahmen), formatEuro(m.ausgaben), h('span', { class: m.saldo < 0 ? 'negativ' : null }, mitVorzeichen(m.saldo))],
+  const monatsTabelle = rb.monate && tabelle(nurSonder ? ['Monat', 'Ausgaben'] : ['Monat', 'Einnahmen', 'Ausgaben', 'Saldo'], rb.monate.map((m) => ({
+    zellen: nurSonder ? [monatKurz(m.schluessel), formatEuro(m.ausgaben)] : [monatKurz(m.schluessel), formatEuro(m.einnahmen), formatEuro(m.ausgaben), h('span', { class: m.saldo < 0 ? 'negativ' : null }, mitVorzeichen(m.saldo))],
   })));
 
   const groesste = rb.groesste.length
@@ -114,7 +117,7 @@ export function rueckblickInhalt(rb, daten, notizen = [], beiKlick = null) {
   return [
     hinweis && h('p', { class: 'hinweis' }, hinweis),
     notizListe(notizMonate, notizen),
-    h('h3', { class: 'rb-titel' }, 'Einnahmen und Ausgaben'),
+    h('h3', { class: 'rb-titel' }, nurSonder ? 'Sonderausgaben' : 'Einnahmen und Ausgaben'),
     kennzahlen,
     h('p', { class: 'klein gedaempft' }, `Δ = Veränderung ${vergleich}. `,
       sn ? `Ø = Durchschnitt je Monat der ${sn.monate} Monate vor ${rb.spalten.at(-1)}; ▲ über, ▼ unter, → etwa beim Ø. ` : '',
@@ -129,8 +132,8 @@ export function rueckblickInhalt(rb, daten, notizen = [], beiKlick = null) {
   ].filter(Boolean);
 }
 
-/** D240: Rückblick als Bereich im Tab Auswertungen; daten wie in „Alle Buchungen“ (inkl. Archiv) */
-export async function rueckblickBereich(daten) {
+/** D240: Rückblick als Bereich im Tab Auswertungen; daten wie in „Alle Buchungen“ (inkl. Archiv); neuZeichnen(): ganze Seite (D295) */
+export async function rueckblickBereich(daten, neuZeichnen) {
   let notizen = await db.alle('monatsnotizen'); // D165
   const heute = heuteIso();
   const { monate, jahre } = waehlbareZeitraeume(daten.buchungen, heute);
@@ -140,11 +143,11 @@ export async function rueckblickBereich(daten) {
   if (!jahre.includes(zustand.jahr)) zustand.jahr = jahre.includes(Number(heute.slice(0, 4)) - 1) ? Number(heute.slice(0, 4)) - 1 : jahre[0];
 
   const inhalt = h('div', { class: 'rb-inhalt' });
-  const wahlFeld = h('select', { 'aria-label': 'Zeitraum' });
+  const wahlFeld = h('select', { class: 'knopf', 'aria-label': 'Zeitraum' });
   const notizPlatz = h('span', { class: 'rb-notiz' });
   const berechne = () => (zustand.art !== 'jahr'
-    ? monatsRueckblick(daten.buchungen, daten.kategorien, zustand.monat, heute, 6)
-    : jahresRueckblick(daten.buchungen, daten.kategorien, zustand.jahr, heute));
+    ? monatsRueckblick(daten.buchungen, daten.kategorien, zustand.monat, heute, 6, auswertung.filter.sonder)
+    : jahresRueckblick(daten.buchungen, daten.kategorien, zustand.jahr, heute, auswertung.filter.sonder));
 
   const artKnoepfe = h('div', { class: 'segmente', role: 'group', 'aria-label': 'Rückblick' },
     [['sechs', '6 Monate'], ['jahr', 'Jahr']].map(([wert, text]) => h('button', { // D241: 6 Monate; D244: ohne „Monat“
@@ -177,14 +180,14 @@ export async function rueckblickBereich(daten) {
   zeichne();
 
   return h('section', { class: 'bereich rb-bereich' },
-    h('div', { class: 'rb-wahl' }, artKnoepfe, wahlFeld, notizPlatz,
+    h('div', { class: 'rb-wahl' }, artKnoepfe, wahlFeld, sonderWahl(neuZeichnen), notizPlatz,
       h('button', { type: 'button', class: 'knopf knopf-klein rb-drucken', onclick: () => druckeRueckblick(berechne(), daten, notizen) }, 'Drucken / PDF')),
     inhalt);
 }
 
 /** D242: Buchungen einer Hauptkategorie in den gewählten Zeiträumen; antippen öffnet die Buchung */
 function buchungenDialog(daten, k, zeitraeume, titel) {
-  const liste = kategorieBuchungen(daten.buchungen, daten.kategorien, k.id, zeitraeume, heuteIso());
+  const liste = kategorieBuchungen(daten.buchungen, daten.kategorien, k.id, zeitraeume, heuteIso(), auswertung.filter.sonder);
   const kat = new Map(daten.kategorien.map((x) => [x.id, x]));
   const summe = liste.reduce((s, b) => s + zaehltCent(b), 0);
   let dlg = null;
@@ -193,7 +196,8 @@ function buchungenDialog(daten, k, zeitraeume, titel) {
     dlg.close();
     oeffneBuchungsdialog(b);
   };
-  const anzahlText = `${liste.length === 1 ? '1 Buchung' : `${liste.length} Buchungen`} · Summe ${formatEuro(summe)}`;
+  const sonder = auswertung.filter.sonder === 'alle' ? '' : `${sonderText(auswertung.filter.sonder)} · `; // D295
+  const anzahlText = sonder + `${liste.length === 1 ? '1 Buchung' : `${liste.length} Buchungen`} · Summe ${formatEuro(summe)}`;
   // D243: die angezeigten Buchungen drucken (PDF über „Drucken“) oder als CSV für Excel speichern
   const werkzeuge = liste.length > 0 && h('div', { class: 'rb-werkzeuge' },
     h('button', { type: 'button', class: 'knopf knopf-klein', onclick: () => druckeBuchungen(liste, daten, titel, anzahlText) }, 'Drucken / PDF'),
@@ -245,7 +249,7 @@ function druckeBuchungen(liste, daten, titel, anzahlText) {
 function druckeRueckblick(rb, daten, notizen) {
   const bereich = h('div', { id: 'druckbereich', class: 'druck-rueckblick' },
     h('h1', {}, rb.titel),
-    h('p', {}, `Stand ${formatDatum(heuteIso())}`),
+    h('p', {}, `Stand ${formatDatum(heuteIso())}${rb.sonder === 'alle' ? '' : ` · ${sonderText(rb.sonder)}`}`),
     ...rueckblickInhalt(rb, daten, notizen));
   document.getElementById('druckbereich')?.remove();
   document.body.append(bereich);

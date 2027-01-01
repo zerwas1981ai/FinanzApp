@@ -4,7 +4,7 @@
 // ohne Umbuchungen – Umbuchungen sind weder Einnahme noch Ausgabe.
 // Reine Funktionen – mit `npm test` geprüft.
 
-import { sparquote } from './auswertung.js';
+import { passtSonder, sparquote } from './auswertung.js';
 import { zaehltCent } from './rechnen.js';
 import { monatKurz, monatLang } from './format.js';
 
@@ -57,13 +57,14 @@ function kategorieZeilen(perioden, kategorien) {
  * verglichen wird). Monate vor der ersten erfassten Buchung zählen nicht – sonst sähe „noch nichts erfasst“ wie 0 € aus.
  * Ergebnis: { monate, einnahmen, ausgaben, saldo, sparquote, jeHaupt } (gerundete Cent) oder null ohne Vormonate.
  */
-export function schnittVormonate(buchungen, kategorien, monat, heute, anzahl = 6) {
+export function schnittVormonate(buchungen, kategorien, monat, heute, anzahl = 6, sonder = 'alle') {
+  // D295: Beginn der Erfassung aus allen Buchungen – sonst würde eine seltene Sonderausgabe über zu wenige Monate gemittelt
   const erste = buchungen.filter((b) => zaehlt(b, heute)).reduce((min, b) => (b.datum < min ? b.datum : min), heute).slice(0, 7);
   const schluessel = Array.from({ length: anzahl }, (_, i) => plusMonat(monat, i - anzahl)).filter((s) => s >= erste);
   if (!schluessel.length) return null;
   const n = schluessel.length;
   const letzter = plusMonat(monat, -1);
-  const summen = periodenSummen(buchungen, kategorien, `${schluessel[0]}-01`, monatsletzter(Number(letzter.slice(0, 4)), Number(letzter.slice(5, 7))), heute);
+  const summen = periodenSummen(buchungen.filter((b) => passtSonder(b, sonder)), kategorien, `${schluessel[0]}-01`, monatsletzter(Number(letzter.slice(0, 4)), Number(letzter.slice(5, 7))), heute);
   const einnahmen = Math.round(summen.einnahmen / n);
   const ausgaben = Math.round(summen.ausgaben / n);
   return {
@@ -84,11 +85,11 @@ export function trendPfeil(wert, schnitt) {
  * D242: Ausgaben einer Hauptkategorie in einem oder mehreren Zeiträumen ([[von, bis], …]) – gleiche Zählregel wie
  * der Rückblick (ohne Papierkorb, Umbuchungen, offene Auslagen; nur bis heute). Neueste zuerst.
  */
-export function kategorieBuchungen(buchungen, kategorien, hauptId, zeitraeume, heute) {
+export function kategorieBuchungen(buchungen, kategorien, hauptId, zeitraeume, heute, sonder = 'alle') {
   const kat = new Map(kategorien.map((k) => [k.id, k]));
   const hauptVon = (b) => { const u = kat.get(b.kategorieId); return u?.elternId ?? u?.id ?? 'unbekannt'; };
   return buchungen
-    .filter((b) => zaehlt(b, heute) && b.art === 'ausgabe' && hauptVon(b) === hauptId
+    .filter((b) => zaehlt(b, heute) && passtSonder(b, sonder) && b.art === 'ausgabe' && hauptVon(b) === hauptId
       && zeitraeume.some(([von, bis]) => b.datum >= von && b.datum <= bis))
     .sort((a, b) => b.datum.localeCompare(a.datum) || b.betragCent - a.betragCent);
 }
@@ -105,8 +106,10 @@ function groesste(buchungen, von, bis, heute, anzahl) {
  * Monatsrückblick für 'JJJJ-MM' mit den beiden Vormonaten (älteste zuerst).
  * D241: anzahl = 6 → „6 Monate“: der Monat und die 5 davor; größte Ausgaben dann über alle 6 Monate (10 Stück).
  * Der laufende Monat zählt nur bis heute (laufend = true).
+ * sonder: 'alle' | 'ohne' | 'nur' Sonderausgaben (D295)
  */
-export function monatsRueckblick(buchungen, kategorien, monat, heute, anzahl = 3) {
+export function monatsRueckblick(alle, kategorien, monat, heute, anzahl = 3, sonder = 'alle') {
+  const buchungen = alle.filter((b) => passtSonder(b, sonder));
   const schluessel = Array.from({ length: anzahl }, (_, i) => plusMonat(monat, i - anzahl + 1));
   const perioden = schluessel.map((s) => {
     const j = Number(s.slice(0, 4));
@@ -118,13 +121,14 @@ export function monatsRueckblick(buchungen, kategorien, monat, heute, anzahl = 3
   const sechs = anzahl === 6;
   return {
     art: sechs ? 'sechs' : 'monat',
+    sonder,
     titel: sechs ? `Rückblick 6 Monate bis ${monatLang(monat)}` : `Monatsrückblick ${monatLang(monat)}`,
     laufend: heute.slice(0, 7) === monat,
     spalten: schluessel.map(monatKurz),
     perioden,
     kategorien: kategorieZeilen(perioden, kategorien),
     groesste: sechs ? groesste(buchungen, perioden[0].von, letzte.bis, heute, 10) : groesste(buchungen, letzte.von, letzte.bis, heute, 5),
-    schnitt: schnittVormonate(buchungen, kategorien, monat, heute), // D242
+    schnitt: schnittVormonate(alle, kategorien, monat, heute, 6, sonder), // D242
   };
 }
 
@@ -132,7 +136,8 @@ export function monatsRueckblick(buchungen, kategorien, monat, heute, anzahl = 3
  * Jahresrückblick mit Vorjahr. Im laufenden Jahr wird das Vorjahr nur bis zum gleichen Tag gezählt,
  * damit der Vergleich fair ist. Dazu die Monate des Jahres einzeln.
  */
-export function jahresRueckblick(buchungen, kategorien, jahr, heute) {
+export function jahresRueckblick(alle, kategorien, jahr, heute, sonder = 'alle') {
+  const buchungen = alle.filter((b) => passtSonder(b, sonder)); // D295
   const laufend = Number(heute.slice(0, 4)) === jahr;
   const bis = laufend ? heute : `${jahr}-12-31`;
   const vorjahrBis = laufend ? `${jahr - 1}-${heute.slice(5, 10) === '02-29' ? '02-28' : heute.slice(5, 10)}` : `${jahr - 1}-12-31`;
@@ -150,6 +155,7 @@ export function jahresRueckblick(buchungen, kategorien, jahr, heute) {
   }
   return {
     art: 'jahr',
+    sonder,
     titel: `Jahresrückblick ${jahr}`,
     laufend,
     vorjahrBis: laufend ? vorjahrBis : null,

@@ -371,6 +371,7 @@ export function zeitleiste(daten, heute, bisMonat = LETZTER_MONAT) {
       hauptId: hauptVon(b.kategorieId), unterId: b.kategorieId ?? null, text: [b.partner, b.notiz || kat.get(b.kategorieId)?.name || 'Umbuchung'].filter(Boolean).join(' · '), quelle: 'gebucht',
       projektId: b.projektId ?? null, budgetKategorieId: b.budgetKategorieId ?? null,
       ohneBudget: Boolean(b.ohneBudget), // D262
+      sonderausgabe: Boolean(b.sonderausgabe), // D295
       budgetCent: zaehltCent(b), // D214: offene Auslage verbraucht kein Budget
     });
   }
@@ -437,7 +438,7 @@ export function zeitleiste(daten, heute, bisMonat = LETZTER_MONAT) {
         continue;
       }
       const wirkung = x.art === 'einnahme' ? x.betragCent : -x.betragCent;
-      const posten = { datum: x.datum, text: x.text, wirkung, quelle: x.quelle, ref: x.ref, hauptId: x.hauptId, unterId: x.unterId };
+      const posten = { datum: x.datum, text: x.text, wirkung, quelle: x.quelle, ref: x.ref, hauptId: x.hauptId, unterId: x.unterId, ...(x.sonderausgabe && { sonderausgabe: true }) };
       for (const z of [zeilen.get(x.kontoId), kontoIds.has(x.kontoId) ? g : null]) {
         if (!z) continue;
         if (wirkung > 0) z.einnahmen += wirkung;

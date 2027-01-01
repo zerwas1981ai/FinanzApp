@@ -20,7 +20,7 @@ const nachName = (a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'ba
 
 /**
  * buchung: beim Bearbeiten eine bestehende Buchung (bei Umbuchung eine der beiden Hälften)
- * vorgaben (nur neue Buchungen): { kontoId, art, betragCent, kategorieId, gegenkontoId, datum, notiz, partner, projektId, relevant, relevantGruppe,
+ * vorgaben (nur neue Buchungen): { kontoId, art, betragCent, kategorieId, gegenkontoId, datum, notiz, partner, projektId, relevant, relevantGruppe, sonderausgabe,
  *   titel, wiederkehrendId, faelligAm } – z. B. beim Buchen eines fälligen Termins
  *   dateien: Belegdateien, die gleich angehängt werden ("Teilen an Finanzen", D106)
  *   belegZuerst: Belegfeld direkt unter dem Betrag (Kurzbefehl "Belegfoto", D105)
@@ -170,6 +170,10 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
     h('label', { class: 'schalter feld-schalter' }, relevantHaken, 'Relevante Ausgabe (erscheint unter Projekte → Relevante Ausgaben, Belege zusätzlich im Drive-Ordner)'),
     relevantGruppe.feld);
 
+  // D295: Sonderausgabe (außer der Reihe) – in den Auswertungen mit, ohne oder einzeln wählbar; geht auch bei Aufteilung
+  const sonderHaken = h('input', { type: 'checkbox', checked: Boolean(ref?.sonderausgabe ?? vorgaben.sonderausgabe) });
+  const sonderFeld = h('label', { class: 'schalter feld-schalter' }, sonderHaken, 'Sonderausgabe (außer der Reihe – lässt sich in den Auswertungen weglassen oder einzeln ansehen)');
+
   // D215: Aufrunden auf den vollen Euro – Häkchen unter dem Betrag (neu: an; beim Bearbeiten: an, wenn es schon eine Aufrundung gibt)
   const aufrundenHaken = h('input', { type: 'checkbox', checked: buchung ? aufrundungenVon([ref.id], alle).some((b) => !b.geloeschtAm) : true });
   const aufrundenText = h('span');
@@ -245,10 +249,10 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
   const weitereText = h('span', { class: 'weitere-angaben-text' });
   const weitere = h('details', {
     class: 'weitere-angaben',
-    open: Boolean((projekt && projekt.select.value) || (vertrag && vertrag.select.value) || relevantHaken.checked || auslageHaken.checked || rueckzahlung.select.value),
-  }, h('summary', {}, 'Weitere Angaben', weitereText), projekt?.feld, vertrag?.feld, relevantFeld, auslageFeld, rueckzahlung.feld);
+    open: Boolean((projekt && projekt.select.value) || (vertrag && vertrag.select.value) || sonderHaken.checked || relevantHaken.checked || auslageHaken.checked || rueckzahlung.select.value),
+  }, h('summary', {}, 'Weitere Angaben', weitereText), projekt?.feld, vertrag?.feld, sonderFeld, relevantFeld, auslageFeld, rueckzahlung.feld);
   const zeigeWeitere = () => {
-    const sichtbar = [projekt && !projekt.feld.hidden && 'Projekt', vertrag && 'Vertrag', !relevantFeld.hidden && 'Relevante Ausgabe',
+    const sichtbar = [projekt && !projekt.feld.hidden && 'Projekt', vertrag && 'Vertrag', !sonderFeld.hidden && 'Sonderausgabe', !relevantFeld.hidden && 'Relevante Ausgabe',
       !auslageFeld.hidden && 'Auslage', !rueckzahlung.feld.hidden && 'Rückzahlung'].filter(Boolean);
     weitere.hidden = sichtbar.length === 0;
     weitereText.textContent = ` (${sichtbar.join(', ')})`;
@@ -265,6 +269,7 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
     kategorie.feld.hidden = istUmbuchung;
     if (projekt) projekt.feld.hidden = istUmbuchung;
     belege.feld.hidden = istUmbuchung;
+    sonderFeld.hidden = art !== 'ausgabe'; // D295
     relevantFeld.hidden = art !== 'ausgabe';
     auslageFeld.hidden = art !== 'ausgabe'; // D214
     aktualisiereTeile(); // D263
@@ -322,6 +327,7 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
       projektId: projekt && art !== 'umbuchung' ? projekt.select.value || null : null,
       relevant: art === 'ausgabe' && relevantHaken.checked,
       relevantGruppe: relevantGruppe.input.value,
+      sonderausgabe: art === 'ausgabe' && sonderHaken.checked, // D295
       vertragId: vertrag ? vertrag.select.value || null : null, // D151: Vertrag mit übernehmen
       teile: art === 'ausgabe' ? teile.liste() : [], // D263
     };
@@ -418,6 +424,7 @@ export async function oeffneBuchungsdialog(buchung = null, vorgaben = {}) {
         vertragId: vertrag ? vertrag.select.value : undefined,
         relevant: art === 'ausgabe' && relevantHaken.checked,
         relevantGruppe: relevantGruppe.input.value,
+        sonderausgabe: art === 'ausgabe' && sonderHaken.checked, // D295
         // D214: Auslage bzw. Rückzahlung
         auslage: art === 'ausgabe' && auslageHaken.checked ? { fuer: auslageFuer.input.value } : null,
         auslageId: art === 'einnahme' ? rueckzahlung.select.value || null : null,

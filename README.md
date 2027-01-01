@@ -11,7 +11,7 @@ Ziele, Regeln und aktueller Stand: `CLAUDE.md` · fachliche Details: `SPEC.md` �
 | Tab | Inhalt |
 |---|---|
 | **Übersicht** | Kontostände heute, zum Monats- und Jahresende; Monatsansicht je Konto mit Tagesständen; Zukunftsmonate bis 2050; alle Hinweise gesammelt unter „Zu erledigen“, „Noch erwartet“ bis Monatsende |
-| **Auswertungen** | Dashboard (ein Monat auf einen Blick), Liste mit Filter und Sortierung, Analyse nach Kategorien oder Empfängern, Rückblick (6 Monate/Jahr), Belege |
+| **Auswertungen** | Dashboard (ein Monat auf einen Blick), Liste mit Filter und Sortierung, Analyse nach Kategorien oder Empfängern, Rückblick (6 Monate/Jahr), Belege; wahlweise mit, ohne oder nur Sonderausgaben (Häkchen an der Buchung unter „Weitere Angaben“) |
 | **Projekte** | Finanzierung (Hauskredite, Bausparvertrag, Belastung), Projekte (z. B. Umbau, Urlaub), Relevante Ausgaben (z. B. für Garantie), **Auslagen** |
 | **Annahmen** | Budgets, wiederkehrende Buchungen, Verträge, Energie (Abschlagsrechner), geplante Einmalbuchungen |
 | **Stammdaten** | Konten, Kategorien, Empfänger, Daten & Sicherheit (Drive, App-Login, Export, Archiv), Papierkorb, Einstellungen |

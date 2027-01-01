@@ -12,7 +12,7 @@ Wird eine Entscheidung geändert, den alten Eintrag nicht löschen, sondern als
 Kurzer Wegweiser, weil viele spätere Einträge frühere aufheben. Maßgeblich bleibt der jeweils letzte Eintrag.
 Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` prüft die Stand-Zeile (D236).
 
-**Stand:** D294 · Datenmodell 36 · DB-Struktur 14 · Cache finanzapp-v186
+**Stand:** D295 · Datenmodell 37 · DB-Struktur 14 · Cache finanzapp-v187
 
 **Wieder ausgebaut – nicht mehr im Code:**
 - Szenarien „Was wäre wenn“ → ersetzt durch Projekte (D51)
@@ -47,6 +47,7 @@ Bei jeder neuen D-Nummer hier mitpflegen; der Test `tests/wegweiser.test.js` pr�
 - Abschlagsrechner Strom/Gas mit Zählerständen, Zählerwechsel und Trendpfeil (D233–D235)
 - Scrollbare Leisten behalten ihre Position (D171); „+“-Knöpfe überall im blauen Stil (D161)
 - Auswertungen → Liste → „Auswählen“: Kategorie, Konto oder Papierkorb für mehrere Buchungen auf einmal (D260)
+- Sonderausgaben: Häkchen an der Buchung; Dashboard, Liste, Analyse und Rückblick mit, ohne oder nur Sonderausgaben (D295)
 - Lupe versteht Betragsvergleiche „> 100“, „< 20“, „50-100“ (D261)
 - Wiederkehrende Ausgaben: Schalter „Zählt gegen Budget“ (D262)
 - Ausgaben auf mehrere Kategorien aufteilen: eine Zeile mit ✂ zum Aufklappen, intern ein Datensatz je Teil (D263)
@@ -3568,3 +3569,15 @@ Sperrzeit wie bisher wählbar (Standard 5 Minuten)*
 - „Wieder öffnen“ (D293) gibt es jetzt auch beim Monatsabschluss, wenn er von Hand erledigt oder abgehakt wurde – sonst wäre
   der letzte Haken nicht zurückzunehmen.
 - Gemeinsame Logik in `js/checkliste.js`; Haken in `einstellungen` ('abschluss' neu mit `haken`), keine neue Datenmodell-Version.
+
+## D295 – Sonderausgaben
+*Wunsch des Nutzers, 01.01.2027*
+- Ausgaben bekommen unter „Weitere Angaben“ das Häkchen „Sonderausgabe“ (Feld `sonderausgabe`, Datenmodell 37). Bei einer
+  aufgeteilten Ausgabe gilt es für alle Teile. In der Liste der Auswertungen steht die Marke „Sonder“.
+- Auswahl „Mit / Ohne / Nur Sonderausgaben“ im Kopf von Dashboard und Rückblick und im Filter von Liste und Analyse. Es ist
+  überall dieselbe Wahl (`zustand.filter.sonder`); sie gilt, solange die App offen ist, Standard ist „Mit“.
+- Budgets, Kontostand und Prognose rechnen immer mit allen Buchungen, denn das Geld ist ausgegeben. Ein Budget im Dashboard
+  antippen zeigt deshalb die Liste mit Sonderausgaben.
+- „Ohne“ lässt Einnahmen unverändert. „Nur“ blendet Einnahmen, Saldo und Sparquote aus. Erwartete Ausgaben aus wiederkehrenden,
+  geplanten Buchungen und Budgets sind nie Sonderausgaben.
+- Gemeint sind Ausgaben außer der Reihe, kein Steuerthema (Steuer-Paket, D169).
